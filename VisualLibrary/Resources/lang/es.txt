@@ -95,6 +95,5 @@ source.bad = Escribe una dirección que empiece por https://
 source.note = Solo se aceptan aplicaciones firmadas por Visual Library, vengan de donde vengan.
 bar.cancelled = Instalación cancelada
 bar.cancelled.d = Lo ya descargado se aprovechará si vuelves a intentarlo.
-about.line = Parte de la suite Visual Library. Solo se conecta para consultar y descargar aplicaciones, y no envía datos tuyos.
 upd.title = Actualizando {0}
 upd.keep = Tu biblioteca y tus preferencias se conservan.

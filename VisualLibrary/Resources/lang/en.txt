@@ -95,6 +95,5 @@ source.bad = Enter an address that starts with https://
 source.note = Only apps signed by Visual Library are accepted, wherever they come from.
 bar.cancelled = Installation cancelled
 bar.cancelled.d = What was already downloaded will be used if you try again.
-about.line = Part of the Visual Library suite. It only connects to check for and download apps, and sends none of your data.
 upd.title = Updating {0}
 upd.keep = Your library and settings are kept.

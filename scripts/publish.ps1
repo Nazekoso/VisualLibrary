@@ -1,4 +1,4 @@
-# Publishes on GitHub what package.ps1 left in builds\releases, one release per product. Needs: gh auth login
+﻿# Publishes on GitHub what package.ps1 left in builds\releases, one release per product. Needs: gh auth login
 #   scripts\publish.ps1                       everything that is not published yet
 #   scripts\publish.ps1 -Product LummyVisual  only that product
 #   -Stable   required when the version has no channel (CHANNEL empty in CMakeLists.txt). Only with the owner's permission.

@@ -1,8 +1,8 @@
 {
   "library": {
     "notes": {
-      "es": "Se actualiza sola y toma las aplicaciones de GitHub. Cada una tiene ya su propia versión.",
-      "en": "It updates itself and gets the apps from GitHub. Each one now has its own version."
+      "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
+      "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
     }
   },
   "apps": [
@@ -10,8 +10,8 @@
       "id": "LummyVisual",
       "name": "Lummy Visual",
       "notes": {
-        "es": "Avisa cuando hay una versión nueva y se actualiza sin salir de la aplicación. Menú lateral y colecciones propias.",
-        "en": "Tells you about new versions and updates itself. Side menu and your own collections."
+        "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
+        "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
       },
       "licences": {
         "LibVLC - LGPL 2.1": "third_party/taglib/COPYING.LGPL"
@@ -21,8 +21,8 @@
       "id": "SonataVisual",
       "name": "Sonata Visual",
       "notes": {
-        "es": "Avisa cuando hay una versión nueva y se actualiza sin salir de la aplicación. Añade carpetas enteras a tus listas.",
-        "en": "Tells you about new versions and updates itself. Add whole folders to your playlists."
+        "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
+        "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
       },
       "licences": {
         "miniaudio": "third_party/miniaudio/LICENSE",
@@ -38,8 +38,8 @@
       "id": "FramedVisual",
       "name": "Framed Visual",
       "notes": {
-        "es": "Avisa cuando hay una versión nueva y se actualiza sin salir de la aplicación. Editor de fotos y álbumes propios.",
-        "en": "Tells you about new versions and updates itself. Photo editor and your own albums."
+        "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
+        "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
       },
       "licences": {
         "libjxl": "third_party/libjxl/LICENSE",
