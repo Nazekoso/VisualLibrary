@@ -41,6 +41,8 @@ Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin 
 - Framed, con una versión rota a propósito: recupera la anterior, la abre y explica lo ocurrido.
 - Visual Library: se sustituye a sí misma y se vuelve a abrir.
 
+**Desde GitHub**, dentro de una carpeta de pruebas: descargar `VisualLibrary.exe` 0.3.0, instalar las tres aplicaciones y actualizar las cuatro a la 0.3.1 desde su propio aviso. Los ajustes se conservan.
+
 **Lummy Visual**: 14 vídeos (H.264, HEVC, AV1, VP9, MPEG-1, 2 y 4, WMV, FLV, MOV), controles, pantalla completa, videoteca, subtítulos SRT, archivo dañado.
 
 **Sonata Visual**: FLAC, MP3, Ogg, Opus, AAC, ALAC, WMA, WAV y AIFF, unión sin pausas, biblioteca, búsqueda, cola, ecualizador, sesión recuperada, modo exclusivo, canción dañada. Editar etiquetas de la canción que está sonando.

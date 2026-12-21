@@ -29,6 +29,8 @@
 
 `publish.ps1` no sigue si hay cambios sin guardar o sin subir, y comprueba la firma antes de enviar nada. Después, la acción **check release** descarga lo publicado y lo vuelve a comprobar.
 
+GitHub tarda alrededor de un minuto en enseñar la publicación a las aplicaciones.
+
 Un paquete ya publicado no se cambia. Si tiene un fallo, se publica otro con una versión mayor.
 
 ## Beta y estable
