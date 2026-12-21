@@ -1,0 +1,21 @@
+# Downloads what has just been published, as a user would, and checks its signature, size and SHA-256.
+name: check release
+on:
+  release: { types: [published] }
+  workflow_dispatch:
+    inputs: { tag: { description: 'Tag to check', required: true } }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if ($env:TAG -notmatch '^[a-z]+-v[\d.]+(-alpha|-beta)?$') { throw 'Unknown tag' }
+          gh release download $env:TAG --dir "out\$env:TAG"; if ($LASTEXITCODE) { throw 'download failed' }
+          scripts\check-release.ps1 "out\$env:TAG"

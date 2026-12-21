@@ -1,0 +1,66 @@
+# Pruebas
+
+Comprobado el 21 de diciembre de 2026 en Windows 11 x64, un solo equipo.
+
+```powershell
+out\Release\Tests\AudioTests.exe out\media   # motor de sonido y etiquetas
+out\Release\Tests\FolderTests.exe           # carpetas, subcarpetas y colecciones
+out\Release\Tests\EditTests.exe <carpeta vacía> <JPEG con giro EXIF>   # editor de fotos
+python Tests\check_texts.py           # todos los textos existen en los dos idiomas
+python Tests\release_server.py "builds\Visual Library\packages" --kbps 4000 --cut 6000000 --cuts 2
+```
+
+Los archivos de `out\media` y `out\music` se generaron para estas pruebas y no están en Git.
+El último es un servidor local lento y con cortes. `scripts\ui_drive.py` maneja una aplicación y guarda capturas.
+
+## Motor del instalador: PackageTests
+
+```powershell
+scripts\build.ps1 -Debug -Target PackageTests
+out\Debug\Tests\PackageTests.exe out\pt      # medio minuto; trabaja solo dentro de esa carpeta
+```
+
+Pasan sus 52 comprobaciones: firma, cortes, pausa, cancelar, paquetes dañados, archivos en uso, corte a mitad del cambio de versión, reparación, desinstalación, lista de publicaciones, betas, vuelta a la versión anterior, dos instalaciones a la vez y sustitución de Visual Library.
+
+Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin firmar que descarga, copia y abre ejecutables. Por eso no entra en la compilación normal.
+
+## Comprobado
+
+**Visual Library**, siempre dentro de una carpeta de pruebas:
+- Reconoce las tres aplicaciones. Instala solo las elegidas y solo descarga esas.
+- Dos cortes de conexión seguidos, pausa, continuar, cancelar y aprovechar lo ya descargado.
+- Actualizar. Un paquete dañado se rechaza, su versión anterior se queda y las demás se instalan.
+- Lista de aplicaciones manipulada: rechazada.
+- Aplicación con archivos dañados: detectada y reparada. Aplicación abierta: avisa y ofrece cerrarla.
+- Desinstalar desde Visual Library y con el desinstalador. Un archivo ajeno en la carpeta se conserva.
+- Tema claro y oscuro, español e inglés, ventana pequeña.
+
+**Actualizaciones**, de la 0.3.0 a una versión de prueba, con un servidor local que hace de GitHub:
+- Lummy: aviso, descarga con progreso, cierre, instalación, reapertura y mensaje final. Ajustes intactos.
+- Sonata, con música sonando: espera a que se cierre la aplicación y la sesión continúa donde estaba.
+- Framed, con una versión rota a propósito: recupera la anterior, la abre y explica lo ocurrido.
+- Visual Library: se sustituye a sí misma y se vuelve a abrir.
+
+**Lummy Visual**: 14 vídeos (H.264, HEVC, AV1, VP9, MPEG-1, 2 y 4, WMV, FLV, MOV), controles, pantalla completa, videoteca, subtítulos SRT, archivo dañado.
+
+**Sonata Visual**: FLAC, MP3, Ogg, Opus, AAC, ALAC, WMA, WAV y AIFF, unión sin pausas, biblioteca, búsqueda, cola, ecualizador, sesión recuperada, modo exclusivo, canción dañada. Editar etiquetas de la canción que está sonando.
+
+**Framed Visual**: 18 imágenes (JPEG, PNG, APNG, GIF, BMP, TIFF de varias páginas, WebP, AVIF, JPEG XL, SVG, ICO), una de 96 megapíxeles, una dañada, presentación, información.
+
+**Carpetas en las tres**: subcarpetas anidadas, varias carpetas añadidas, volver, buscar en todo, reproducir o presentar una carpeta entera, ventana estrecha, tema claro e inglés.
+
+**Colecciones, álbumes y listas**: crear, cambiar nombre, eliminar, añadir archivos y carpetas, favoritos con el corazón, elementos que ya no existen, reproducir desde una colección, ventana estrecha, tema oscuro y español.
+
+**Editor de fotos**: automático, ajustes, filtros, enderezar, perspectiva, girar, reflejar, recortar, comparar, deshacer, salir sin guardar, guardar una copia, guardar encima y volver a la original (idéntica byte a byte), avisos con animaciones, SVG e imágenes enormes, ventana mínima.
+
+## Sin comprobar
+
+- Editor: fotos hechas con un móvil o una cámara de verdad, y Ctrl+Z, Ctrl+Y y Ctrl+S con el teclado.
+
+- Instalación real en Windows: menú Inicio, lista de aplicaciones instaladas y desinstalación desde Configuración.
+- Actualizar una aplicación instalada en una carpeta que pide permisos de administrador.
+- Disco lleno y corte de luz durante una instalación.
+- Sonido escuchado: las pruebas se hicieron en silencio. Fundido, cambio de dispositivo y teclas multimedia.
+- HEIC y RAW, copiar al portapapeles, arrastrar y soltar.
+- Reordenar, importar y exportar listas. Bandeja del sistema.
+- Varios monitores con distinta escala, Narrador, Snap Layouts, suspensión, Windows 10 y otros equipos.

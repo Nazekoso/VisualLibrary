@@ -1,0 +1,13 @@
+/builds/
+/out/
+/third_party/
+*.user
+*.pdb
+*.obj
+# Claves privadas de firma: nunca en el repositorio
+*.key
+*.pfx
+*.pvk
+/out.log
+/backups/
+/keys/

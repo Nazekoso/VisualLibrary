@@ -1,0 +1,52 @@
+{
+  "library": {
+    "notes": {
+      "es": "Se actualiza sola y toma las aplicaciones de GitHub. Cada una tiene ya su propia versión.",
+      "en": "It updates itself and gets the apps from GitHub. Each one now has its own version."
+    }
+  },
+  "apps": [
+    {
+      "id": "LummyVisual",
+      "name": "Lummy Visual",
+      "notes": {
+        "es": "Avisa cuando hay una versión nueva y se actualiza sin salir de la aplicación. Menú lateral y colecciones propias.",
+        "en": "Tells you about new versions and updates itself. Side menu and your own collections."
+      },
+      "licences": {
+        "LibVLC - LGPL 2.1": "third_party/taglib/COPYING.LGPL"
+      }
+    },
+    {
+      "id": "SonataVisual",
+      "name": "Sonata Visual",
+      "notes": {
+        "es": "Avisa cuando hay una versión nueva y se actualiza sin salir de la aplicación. Añade carpetas enteras a tus listas.",
+        "en": "Tells you about new versions and updates itself. Add whole folders to your playlists."
+      },
+      "licences": {
+        "miniaudio": "third_party/miniaudio/LICENSE",
+        "TagLib - LGPL 2.1": "third_party/taglib/COPYING.LGPL",
+        "TagLib - MPL 1.1": "third_party/taglib/COPYING.MPL",
+        "libogg": "third_party/ogg/COPYING",
+        "libvorbis": "third_party/vorbis/COPYING",
+        "libopus": "third_party/opus/COPYING",
+        "opusfile": "third_party/opusfile/COPYING"
+      }
+    },
+    {
+      "id": "FramedVisual",
+      "name": "Framed Visual",
+      "notes": {
+        "es": "Avisa cuando hay una versión nueva y se actualiza sin salir de la aplicación. Editor de fotos y álbumes propios.",
+        "en": "Tells you about new versions and updates itself. Photo editor and your own albums."
+      },
+      "licences": {
+        "libjxl": "third_party/libjxl/LICENSE",
+        "brotli": "third_party/libjxl/third_party/brotli/LICENSE",
+        "highway": "third_party/libjxl/third_party/highway/LICENSE-BSD3",
+        "skcms": "third_party/libjxl/third_party/skcms/LICENSE"
+      }
+    }
+  ]
+}

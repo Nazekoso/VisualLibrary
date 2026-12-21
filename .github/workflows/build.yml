@@ -1,0 +1,45 @@
+# Builds and tests everything on a free standard runner. The packages it keeps are not signed:
+# the signing key never leaves the maintainer's computer (docs/RELEASES.md).
+name: build
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'build-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults: { run: { shell: powershell } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: third_party, key: 'deps-${{ hashFiles(''scripts/fetch-deps.ps1'') }}' }
+      - name: Dependencies
+        run: scripts\fetch-deps.ps1
+      - name: Texts in both languages
+        run: python Tests\check_texts.py
+      - name: Build
+        run: scripts\build.ps1
+      - name: Folder tests
+        run: out\Release\Tests\FolderTests.exe; exit $LASTEXITCODE
+      - name: Installer and update tests
+        run: |
+          scripts\build.ps1 -Debug -Target PackageTests
+          out\Debug\Tests\PackageTests.exe out\pt; exit $LASTEXITCODE
+      - name: Every program opens and closes
+        run: |
+          foreach ($a in 'VisualLibrary', 'LummyVisual', 'SonataVisual', 'FramedVisual') {
+            $p = Start-Process "out\Release\bin\$a\$a.exe" "--data-dir=$pwd\out\smoke\$a" -PassThru; $null = $p.Handle
+            Start-Sleep 8
+            if ($p.HasExited) { throw "$a closed by itself, code $($p.ExitCode)" }
+            $null = $p.CloseMainWindow()
+            if (-not $p.WaitForExit(15000)) { throw "$a does not close" }
+            if ($p.ExitCode) { throw "$a ended with code $($p.ExitCode)" }
+            "ok  $a"
+          }
+      - name: Packages
+        run: scripts\package.ps1 -Unsigned
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: visual-library-unsigned, path: builds/Visual Library, retention-days: 14, compression-level: 0 }
