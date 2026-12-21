@@ -1,7 +1,7 @@
 # Checks folders made by package.ps1, or downloaded from GitHub: signature, size and SHA-256 of every package.
 # If the folder is named like a tag (lummyvisual-v0.3.0-beta), it also has to match the product and version inside.
 #   scripts\check-release.ps1 builds\releases\*
-param([Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Folder)
+param([Parameter(Mandatory)][string[]]$Folder)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Core
 $pub = (Get-Content "$(Split-Path $PSScriptRoot)\VisualLibrary\Resources\public-key.txt" -Raw).Trim()
