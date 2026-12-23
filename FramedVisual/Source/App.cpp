@@ -203,6 +203,10 @@ struct Framed : AppBase {
         index = std::clamp(i, 0, (int)files.size() - 1);
         wanted = files[index]; page = pg;
         shell.SetTitle(FileNameOf(wanted));
+        if (static bool hinted = false; !hinted && files.size() > 1 && Settings::GetInt(L"hint.swipe", 0) < 2) {   // the first two times only
+            hinted = true; Settings::SetInt(L"hint.swipe", Settings::GetInt(L"hint.swipe", 0) + 1);
+            shell.Toast(T("hint.swipe"), Glyph::Info, L"", nullptr, 6);
+        }
         loader.Clear(); queued.clear();
         int n = (int)files.size();
         if (n > 1) { Request(files[(index + n - 1) % n], 0); Request(files[(index + 1) % n], 0); }
@@ -545,10 +549,15 @@ struct Framed : AppBase {
             else ZoomTo(FitPose().zoom < 0.999f ? 1.f : 2.f, ui.mx, ui.my);
             return;
         }
-        if (over && ui.pressed) { dragging = true; dragX = ui.mx; dragY = ui.my; }
+        if (over && ui.pressed) { dragging = true; dragX = ui.mx; dragY = ui.my; swipe = 0; swiping = cur.pic && fit != FitMode::Free && files.size() > 1 && !slideshow; }
         if (dragging && ui.mouseDown && cur.pic) {
             float dx = ui.mx - dragX, dy = ui.my - dragY;
-            if (dx || dy) { goal.x += dx; goal.y += dy; ClampPan(goal); now.x = goal.x; now.y = goal.y; now.zoom = goal.zoom; poseSettled = ui.time; dragX = ui.mx; dragY = ui.my; }
+            if (swiping) { swipe += dx; goal.x = now.x = FitPose().x + swipe * 0.85f; poseSettled = ui.time; dragX = ui.mx; dragY = ui.my; }   // like a phone: drag the photo aside
+            else if (dx || dy) { goal.x += dx; goal.y += dy; ClampPan(goal); now.x = goal.x; now.y = goal.y; now.zoom = goal.zoom; poseSettled = ui.time; dragX = ui.mx; dragY = ui.my; }
+        }
+        if (!ui.mouseDown && dragging && swiping) {
+            swiping = false; goal.x = FitPose().x;
+            if (std::abs(swipe) > 90) Step(swipe < 0 ? 1 : -1);
         }
         if (!ui.mouseDown) dragging = false;
         if (over && ui.midPressed) SetFit(FitMode::Window);
@@ -1011,12 +1020,26 @@ struct Framed : AppBase {
             MenuItem::Sep(), { T("fit.actual"), L"1", 0, [this] { ZoomCentre(1); } }, { L"200 %", L"", 0, [this] { ZoomCentre(2); } }, { L"400 %", L"", 0, [this] { ZoomCentre(4); } } }, 210, true);
     }
 
+    float swipe = 0; bool swiping = false;
+    void Trash() {
+        if (!cur.pic || wanted.empty()) return;
+        std::wstring path = wanted;
+        DialogSpec d{ T("trash.title"), TF("trash.body", { FileNameOf(path) }), { { T("cancel"), BtnStyle::Secondary, nullptr }, { T("trash.do"), BtnStyle::Primary, [this, path] {
+            if (!Files::Recycle(path)) { shell.Toast(T("trash.failed"), Glyph::Warning); return; }
+            shell.Toast(T("trash.done"), Glyph::Delete);
+            if (files.size() <= 1) { ToGallery(); return; }
+            Step(1);
+        } } } };
+        shell.Dialog(d);
+    }
+
     void ContextMenu(float x, float y, bool above = false) {
         bool ok = cur.pic && error == PicError::None;
         std::vector<MenuItem> v = {
             { T("open.file"), L"Ctrl+O", Glyph::OpenFile, [this] { PickFile(); } }, { T("folder.add"), L"", Glyph::Folder, [this] { AddFolder(); } },
             { T("home.back"), L"Esc", Glyph::Back, [this] { ToGallery(); } }, MenuItem::Sep(), FavItem(wanted, L"B"), AddTo(wanted), { T("edit"), L"Ctrl+E", Glyph::Edit, [this] { Edit(); }, false, ok }, MenuItem::Sep(),
-            { T("copy"), L"Ctrl+C", Glyph::Copy, [this] { CopyImage(); }, false, ok }, { T("location"), L"", Glyph::OpenIn, [this] { Files::ShowInExplorer(wanted); } }, MenuItem::Sep(),
+            { T("copy"), L"Ctrl+C", Glyph::Copy, [this] { CopyImage(); }, false, ok }, { T("location"), L"", Glyph::OpenIn, [this] { Files::ShowInExplorer(wanted); } },
+            { T("openwith"), L"", Glyph::OpenFile, [this] { Files::OpenWithDialog(shell.hwnd, wanted); }, false, ok }, { T("trash"), L"Supr", Glyph::Delete, [this] { Trash(); }, false, ok }, MenuItem::Sep(),
             { T("rotate"), L"R", Glyph::Rotate, [this] { Rotate(1); }, false, ok }, { T("rotate.left"), L"Shift+R", 0, [this] { Rotate(-1); }, false, ok },
             { T("flip.h"), L"H", 0, [this] { Flip(true); }, false, ok }, { T("flip.v"), L"V", 0, [this] { Flip(false); }, false, ok }, MenuItem::Sep(),
             { T("strip"), L"T", 0, [] { Settings::SetBool(L"strip", !Settings::GetBool(L"strip", true)); }, Settings::GetBool(L"strip", true) },
@@ -1080,7 +1103,7 @@ struct Framed : AppBase {
     }
 
     std::vector<std::pair<std::wstring, const char*>> Shortcuts() override {
-        return { { L"←  →", "sc.nextprev" }, { L"+  −", "sc.zoom" }, { L"0", "sc.fit" }, { L"1", "sc.actual" }, { L"W  E", "sc.fitwh" }, { L"R", "sc.rotate" }, { L"H  V", "sc.flip" }, { L"B", "sc.fav" }, { L"Ctrl  E", "sc.edit" }, { L"Ctrl  C", "sc.copy" }, { L"S", "sc.slide" }, { L"I", "sc.info" }, { L"T", "sc.strip" }, { L"F", "sc.full" }, { L"Esc", "sc.back" } };
+        return { { L"←  →", "sc.nextprev" }, { L"+  −", "sc.zoom" }, { L"0", "sc.fit" }, { L"1", "sc.actual" }, { L"W  E", "sc.fitwh" }, { L"R", "sc.rotate" }, { L"H  V", "sc.flip" }, { L"B", "sc.fav" }, { L"Ctrl  E", "sc.edit" }, { L"Ctrl  C", "sc.copy" }, { L"Supr", "sc.trash" }, { L"S", "sc.slide" }, { L"I", "sc.info" }, { L"T", "sc.strip" }, { L"F", "sc.full" }, { L"Esc", "sc.back" } };
     }
     void Key(UINT k, bool ctrl, bool shift, bool alt) override {
         if (editor.on) { if (!alt) editor.Key(k, ctrl, shift); return; }
@@ -1107,6 +1130,7 @@ struct Framed : AppBase {
             return;
         }
         switch (k) {
+        case VK_DELETE: Trash(); break;
         case VK_RIGHT: case VK_NEXT: case VK_SPACE: case VK_BROWSER_FORWARD: Step(1); break;
         case VK_LEFT: case VK_PRIOR: case VK_BACK: Step(-1); break;
         case VK_BROWSER_BACK: ToGallery(); break;

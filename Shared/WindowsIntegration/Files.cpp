@@ -330,3 +330,17 @@ Pixels DecodeImageMemory(const void* data, size_t n, UINT maxSide) {
     if (SUCCEEDED(cv->CopyPixels(nullptr, w * 4, (UINT)p.px.size(), p.px.data()))) { p.w = w; p.h = h; }
     return p;
 }
+
+namespace Files {
+bool Recycle(const std::wstring& path) {
+    std::wstring from = path; from.push_back(L'\0');   // the list ends with two zeros
+    SHFILEOPSTRUCTW op{};
+    op.wFunc = FO_DELETE; op.pFrom = from.c_str();
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+    return SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES;
+}
+void OpenWithDialog(HWND owner, const std::wstring& path) {
+    OPENASINFO o{ path.c_str(), nullptr, OAIF_EXEC | OAIF_HIDE_REGISTRATION };
+    SHOpenWithDialog(owner, &o);
+}
+}

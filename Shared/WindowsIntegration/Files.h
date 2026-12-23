@@ -10,6 +10,8 @@ namespace Files {
     std::wstring PickSave(const Filter& f, const std::wstring& name, const std::wstring& ext);
     void ShowInExplorer(const std::wstring& path);
     std::wstring PicturesFolder(const std::wstring& sub);   // created if needed; empty if it cannot be
+    bool Recycle(const std::wstring& path);                   // to the Recycle Bin, where it can be restored
+    void OpenWithDialog(HWND owner, const std::wstring& path);   // Windows' own "Open with" list
     std::wstring SpecOf(const std::vector<std::wstring>& exts);   // {"mp4","mkv"} -> "*.mp4;*.mkv"
     // Files of a folder accepted by `ok`, in Explorer's natural order.
     std::vector<std::wstring> Siblings(const std::wstring& path, bool (*ok)(const std::wstring& ext));
