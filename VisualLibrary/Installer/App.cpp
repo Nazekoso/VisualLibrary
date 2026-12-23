@@ -211,10 +211,18 @@ struct VisualLib : AppBase {
         const float m = 32, gap = 18, bar = 92;
         ui.Label("t", L"Visual Library", { m, 46, w.w - 2 * m, 42 }, 30, ui.pal.text, DWRITE_FONT_WEIGHT_BOLD);
         ui.Label("s", T("home.sub"), { m, 88, w.w - 2 * m, 22 }, 14, ui.pal.textDim);
-        shell.toastBottom = bar + 28;
+        shell.toastBottom = bar + 96;   // above the cards' buttons, not on them
         RectF v{ 0, 124, w.w, w.h - 124 };
         float off = cards.Begin(MakeId("cards"), v), cw = (w.w - 2 * m - gap * (N - 1)) / N, ch = std::max(cw < 260 ? 490.f : 430.f, w.h - 124 - bar - 34);
-        for (int i = 0; i < N; ++i) Card(i, { m + i * (cw + gap), v.y - off + 6, cw, ch });
+        // On opening, the cards rise one after another.
+        float in = ui.Appear(MakeId("home-in"), 3.2f);
+        const float base = shell.gfx.Opacity();
+        for (int i = 0; i < N; ++i) {
+            float e = Ui::Stagger(in, i * 3);
+            shell.gfx.SetOpacity(base * e);
+            Card(i, { m + i * (cw + gap), v.y - off + 6 + 26 * (1 - e), cw, ch });
+        }
+        shell.gfx.SetOpacity(base);
         cards.End(ch + bar + 34);
         Bar({ m, w.h - bar - 16, w.w - 2 * m, bar });
     }
@@ -246,7 +254,8 @@ struct VisualLib : AppBase {
         g.FillRound(q, 20, ui.pal.surface);
         g.FillRoundGradient({ q.x, q.y, q.w, std::min(q.h, 260.f) }, 20, WithAlpha(col, 0.17f + 0.10f * a + 0.05f * h), WithAlpha(col, 0), false);
         g.StrokeRound(q, 20, LerpColor(ui.pal.stroke, col, a), 1 + a);
-        if (icon[i]) g.DrawBitmap(icon[i].Get(), { q.x + 20, q.y + 22, 72, 72 });
+        float lift = 4 * h;   // the icon comes forward a little under the pointer
+        if (icon[i]) g.DrawBitmap(icon[i].Get(), { q.x + 20 - lift / 2, q.y + 22 - lift, 72 + lift, 72 + lift });
         if (can) {
             RectF c{ q.r() - 46, q.y + 22, 24, 24 };
             g.FillRound(c, 7, WithAlpha(col, a)); g.StrokeRound(c, 7, LerpColor(ui.pal.textFaint, col, a), 1.5f);
