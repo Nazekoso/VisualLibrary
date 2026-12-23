@@ -86,3 +86,7 @@ Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin 
 - Framed: arrastrar la foto pasa a la siguiente; Supr pide confirmación y la mueve a la papelera (probado con copias).
 - Las tres: menú lateral que se desliza, onda al pulsar, tema claro en ventana pequeña.
 - Desde GitHub, en la carpeta de pruebas de la 0.4.0: «Actualizar todo» dejó las tres en 0.5.0 y Visual Library se actualizó a sí misma a la 0.5.0. La 0.4.0 anuncia la 0.5.0 sin la palabra beta, como se esperaba (lee la marca de GitHub, no la etiqueta).
+
+## 0.5.1
+
+- Sonata con el ecualizador abierto: antes un clic en la barra de tiempo de detrás saltaba de 0:04 a 0:22; ahora no pasa nada. Los controles del ecualizador y su lista de ajustes siguen funcionando.

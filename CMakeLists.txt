@@ -46,10 +46,10 @@ function(vl_product id name version dir)
 endfunction()
 
 # Each product has its own version and is published on its own (docs/RELEASES.md).
-set(V_VisualLibrary 0.5.0)
-set(V_LummyVisual 0.5.0)
-set(V_SonataVisual 0.5.0)
-set(V_FramedVisual 0.5.0)
+set(V_VisualLibrary 0.5.1)
+set(V_LummyVisual 0.5.1)
+set(V_SonataVisual 0.5.1)
+set(V_FramedVisual 0.5.1)
 set(CHANNEL beta)      # shown beside the version; empty in a stable one
 
 # The updates every application looks for: GitHub repository and key that signs them.
