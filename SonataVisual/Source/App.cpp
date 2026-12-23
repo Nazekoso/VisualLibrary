@@ -106,7 +106,7 @@ struct Sonata : AppBase {
             if (Settings::GetBool(L"shuffle", false)) queue.SetShuffle(true);
             cur = { 0, lib.Get(queue.items[queue.current].src), queue.current };
             resumeMs = Settings::GetInt(L"queue.ms", 0); restored = true;
-            ArtChanged();
+            TrackChanged(true);   // its words and cover too, not only the picture
         } else if (Settings::GetBool(L"shuffle", false)) queue.SetShuffle(true);
         Updates::Start();
         return true;
@@ -296,13 +296,13 @@ struct Sonata : AppBase {
         UpdateMedia();
         shell.needFrame = true;
     }
-    void TrackChanged() {
+    void TrackChanged(bool quiet = false) {   // quiet: a song put back from last time, not one that just started
         if (!cur.t) return;
         shell.SetTitle(cur.t->Title() + (cur.t->Artist().empty() ? L"" : L" · " + cur.t->Artist()));
         ArtChanged();
         coverBytes.reset(); lyrics = {}; lyricsReady = false; lyricH.clear(); lyricsHand = -10;
         jobs.Clear();
-        bool tell = Settings::GetBool(L"notify", false) && GetForegroundWindow() != shell.hwnd;
+        bool tell = !quiet && Settings::GetBool(L"notify", false) && GetForegroundWindow() != shell.hwnd;
         jobs.Run([this, path = cur.t->path, id = cur.id, tell, title = cur.t->Title(), text = cur.t->Artist()] {
             auto d = std::make_shared<std::vector<uint8_t>>(CoverData(path));
             auto ly = std::make_shared<Lyrics>(LoadLyrics(path));
@@ -346,7 +346,7 @@ struct Sonata : AppBase {
     void AddToQueue(const std::vector<Track*>& v, bool next = false) {
         if (next) for (auto i = v.rbegin(); i != v.rend(); ++i) queue.InsertNext({ (*i)->path, (*i)->Title() });
         else { std::vector<QueueItem> q; for (Track* t : v) q.push_back({ t->path, t->Title() }); queue.Append(q); }
-        if (!cur.t) { cur = { 0, v[0], 0 }; restored = true; resumeMs = 0; ArtChanged(); }
+        if (!cur.t) { cur = { 0, v[0], 0 }; restored = true; resumeMs = 0; TrackChanged(true); }
         PlanNext();
         shell.Toast(TN("queue.added", v.size()), Glyph::Queue);
     }
