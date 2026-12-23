@@ -89,7 +89,10 @@ public:
     void BeginOverlay() { overlay_ = true; }
     void EndOverlay() { overlay_ = false; }
     bool PointerInBlock() const { for (auto& b : block_) if (b.contains(mx, my)) return true; return false; }
-    bool Blocked() const { return !overlay_ && PointerInBlock(); }
+    // A modal (dialog, menu) blocks even other overlays, such as an app's floating player bar.
+    bool Blocked() const { return PointerInBlock() && (!overlay_ || (modal_ && !inModal_)); }
+    void Modal() { modalNext_ = true; }
+    void InModal(bool on) { inModal_ = on; }
     void SetHitClip(const RectF& r) { hitClip_ = r; }
     void ClearHitClip() { hitClip_ = { -1e6f, -1e6f, 2e6f, 2e6f }; }
 
@@ -149,7 +152,7 @@ private:
     std::unordered_map<Id, Tip> tipState_;
     RectF focusRect_{};
     std::vector<RectF> block_, blockNext_;
-    bool overlay_ = false;
+    bool overlay_ = false, modal_ = false, modalNext_ = false, inModal_ = false;
     Id textFocus_ = 0;
     int caret_ = 0, anchor_ = -1;            // selection = [anchor_, caret_] when anchor_ >= 0
     float textScroll_ = 0, dialX_ = 0;

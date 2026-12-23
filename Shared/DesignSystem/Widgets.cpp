@@ -24,7 +24,7 @@ void Shell::CloseMenu() { if (!menu_.empty()) { menu_.clear(); needFrame = true;
 
 void Shell::DrawMenus(const RectF& w) {
     if (menu_.empty()) return;
-    ui.BeginOverlay();
+    ui.BeginOverlay(); ui.Modal(); ui.InModal(true);
     ui.BlockRect(w);   // the click that closes a menu does nothing else
     bool any = false, justOpened = menu_[0].born == ui.time, close = false;
     std::function<void()> run;
@@ -141,7 +141,8 @@ void Shell::DrawDialog(const RectF& w) {
     float t = ui.Anim(MakeId("dlg"), dlgOpen_ ? 1.f : 0.f, 18.f);
     if (t <= 0.01f) { if (!dlgOpen_ && !dlg_.title.empty()) dlg_ = {}; return; }
     ui.BeginOverlay();
-    if (dlgOpen_) { ui.BlockRect(w); ui.acc.clear(); }   // a modal dialog hides the rest from screen readers
+    ui.InModal(true);
+    if (dlgOpen_) { ui.BlockRect(w); ui.Modal(); ui.acc.clear(); }   // a modal dialog hides the rest from screen readers
     ui.g.SetOpacity(t);
     ui.g.FillRect(w, Rgba(0x000000, 0.42f));
     float W = std::min(dlg_.width, w.w - 32), bh = 0;

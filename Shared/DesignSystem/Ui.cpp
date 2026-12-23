@@ -5,6 +5,7 @@ void Ui::BeginFrame() {
     block_.swap(blockNext_);
     blockNext_.clear();
     overlay_ = false;
+    modal_ = modalNext_; modalNext_ = false; inModal_ = false;
     wantHand = wantIBeam = false;
     tips_.clear();
     acc.clear();
