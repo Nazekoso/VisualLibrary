@@ -137,6 +137,29 @@ void Shell::ToggleFullscreen() {
 
 void Shell::Quit() { PostMessageW(hwnd, WM_CLOSE, kCloseForReal, 0); }
 
+void Shell::SetMini(bool on, float w, float h) {
+    if (on == mini) return;
+    CloseMenu();
+    if (on) {
+        if (fullscreen) ToggleFullscreen();
+        GetWindowPlacement(hwnd, &miniPlacement_);
+        if (IsZoomed(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+        MONITORINFO mi{ sizeof(mi) };
+        GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
+        int W = (int)(w * dpi / 96), H = (int)(h * dpi / 96), m = (int)(20 * dpi / 96);
+        mini = true;
+        SetWindowPos(hwnd, HWND_TOPMOST, mi.rcWork.right - W - m, mi.rcWork.bottom - H - m, W, H, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    } else {
+        mini = false;
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOOWNERZORDER);
+        SetWindowPlacement(hwnd, &miniPlacement_);
+    }
+    app->Resized();
+    SyncOverlay();
+    MarkInput();
+    needFrame = true;
+}
+
 void Shell::ShowFromTray() {
     ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
     SetForegroundWindow(hwnd);
@@ -146,7 +169,7 @@ void Shell::ShowFromTray() {
 // ---- Frame -----------------------------------------------------------------
 
 void Shell::DrawCaption(const RectF& w) {
-    if (fullscreen || !kApp.minW) { capMin_ = capMax_ = capClose_ = {}; return; }
+    if (fullscreen || mini || !kApp.minW) { capMin_ = capMax_ = capClose_ = {}; return; }
     D2D1_COLOR_F fg = app->DarkCaption() ? Rgba(0xFFFFFF) : ui.pal.text;
     if (!active) fg = WithAlpha(fg, 0.55f);
     ui.g.SetOpacity(captionAlpha);
@@ -444,7 +467,7 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SIZING: if (app->Sizing(wp, (RECT*)lp)) return TRUE; break;
     case WM_GETMINMAXINFO: {
         auto* mm = (MINMAXINFO*)lp;
-        mm->ptMinTrackSize = { (LONG)(kApp.minW * dpi / 96), (LONG)(kApp.minH * dpi / 96) };
+        mm->ptMinTrackSize = mini ? POINT{ (LONG)(240 * dpi / 96), (LONG)(96 * dpi / 96) } : POINT{ (LONG)(kApp.minW * dpi / 96), (LONG)(kApp.minH * dpi / 96) };
         return 0;
     }
     case WM_DPICHANGED: {
@@ -506,7 +529,7 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CLOSE:
         quitting = wp == kCloseForReal;
         if (!app->CanClose()) return 0;
-        if (!fullscreen && kApp.minW) {
+        if (!fullscreen && !mini && kApp.minW) {
             WINDOWPLACEMENT p{ sizeof(p) }; GetWindowPlacement(hwnd, &p);
             Settings::SetBool(L"win.max", IsZoomed(hwnd));
             if (!IsZoomed(hwnd) && !IsIconic(hwnd)) {

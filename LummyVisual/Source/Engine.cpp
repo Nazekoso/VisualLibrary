@@ -261,6 +261,25 @@ void Engine::SetAudioDevice(int index) {
 int Engine::Chapters() const { MP return 0; return std::max(0, libvlc_media_player_get_chapter_count(mp_)); }
 int Engine::Chapter() const { MP return -1; return libvlc_media_player_get_chapter(mp_); }
 void Engine::SetChapter(int c) { MP return; libvlc_media_player_set_chapter(mp_, c); }
+std::vector<Engine::Mark> Engine::ChapterMarks() const {
+    std::vector<Mark> v;
+    MP return v;
+    libvlc_chapter_description_t** list = nullptr;
+    int n = libvlc_media_player_get_full_chapter_descriptions(mp_, -1, &list);
+    for (int i = 0; i < n; ++i) v.push_back({ list[i]->i_time_offset, Utf8ToWide(list[i]->psz_name ? list[i]->psz_name : "") });
+    if (list) libvlc_chapter_descriptions_release(list, (unsigned)std::max(0, n));
+    return v;
+}
+void Engine::SetAdjust(float b, float c, float s, float gm) {
+    MP return;
+    bool on = b != 1 || c != 1 || s != 1 || gm != 1;
+    libvlc_video_set_adjust_int(mp_, libvlc_adjust_Enable, on);
+    if (!on) return;
+    libvlc_video_set_adjust_float(mp_, libvlc_adjust_Brightness, b);
+    libvlc_video_set_adjust_float(mp_, libvlc_adjust_Contrast, c);
+    libvlc_video_set_adjust_float(mp_, libvlc_adjust_Saturation, s);
+    libvlc_video_set_adjust_float(mp_, libvlc_adjust_Gamma, gm);
+}
 
 std::vector<StreamInfo> Engine::Streams() const {
     std::vector<StreamInfo> v;

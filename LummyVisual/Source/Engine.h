@@ -63,6 +63,10 @@ public:
     int Chapters() const;
     int Chapter() const;
     void SetChapter(int c);
+    struct Mark { int64_t ms; std::wstring name; };
+    std::vector<Mark> ChapterMarks() const;              // start of each chapter, for the seek bar
+    // Picture adjustments; all 1 turns them off. brightness and contrast 0..2, saturation 0..3, gamma 0.01..10.
+    void SetAdjust(float brightness, float contrast, float saturation, float gamma);
     std::vector<StreamInfo> Streams() const;
 
     void OnLog(int level, const char* module, const char* msg);

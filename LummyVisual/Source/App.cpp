@@ -167,7 +167,7 @@ struct Lummy : AppBase {
         SavePosition();
         current = path;
         playerError = false; sized = sawVideo = false; inspect = false; streams.clear();
-        subDelay = audioDelay = 0; aspect = 0; seekHold = -1;
+        subDelay = audioDelay = 0; aspect = 0; seekHold = -1; loopA = loopB = -1; marksFor.clear(); marks.clear();
         openedAt = shell.ui.time;
         if (!FileExists(path)) { playerError = true; Enter(); return; }
         int64_t at = fromStart || !Settings::GetBool(L"resume", true) ? 0 : lib.ResumeMs(path);
@@ -190,6 +190,7 @@ struct Lummy : AppBase {
     void GoHome() {
         SavePosition();
         if (shell.fullscreen) shell.ToggleFullscreen();
+        shell.SetMini(false);
         engine.Stop();
         view = View::Home; current.clear(); playerError = false; panel = inspect = false;
         ShowWindow(host, SW_HIDE);
@@ -279,7 +280,7 @@ struct Lummy : AppBase {
         if (view != View::Player) return;
         if (e == EngineEvent::State) {
             auto s = engine.State();
-            if (s == PlayState::Playing) { engine.SetVolume(volume); engine.SetMuted(muted); }
+            if (s == PlayState::Playing) { engine.SetVolume(volume); engine.SetMuted(muted); ApplyAdjust(); }
             if (s == PlayState::Error) Fail();
             if (s == PlayState::Ended && !sawVideo) Fail();   // damaged files end at once, without a picture
             else if (s == PlayState::Ended) {
@@ -321,7 +322,7 @@ struct Lummy : AppBase {
 
     // The window takes the shape of the video, so there are no needless bars.
     void FitWindow() {
-        if (sized || shell.fullscreen || IsZoomed(shell.hwnd) || !Settings::GetBool(L"fit.window", true)) return;
+        if (sized || shell.fullscreen || shell.mini || IsZoomed(shell.hwnd) || !Settings::GetBool(L"fit.window", true)) return;
         unsigned vw = 0, vh = 0;
         if (!engine.DisplaySize(vw, vh)) return;
         sized = true;
@@ -397,6 +398,8 @@ struct Lummy : AppBase {
             if (t > 0.35) { ui.Spinner(w.w / 2, w.h / 2, 20, Rgba(0xFFFFFF), 3); ui.KeepAnimating(); } else shell.WakeIn(0.36 - t);
         }
 
+        if (loopA >= 0 && loopB > loopA && st == PlayState::Playing && engine.TimeMs() >= loopB && seekHold < 0) Seek(loopA);
+        if (shell.mini) { if (c > 0.01f) DrawMini(w, c); Pointer(w); return; }
         if (c > 0.01f) {
             g.SetOpacity(c);
             g.FillRoundGradient({ 0, 0, w.w, 96 }, 0, Rgba(0x000000, 0.55f), Rgba(0x000000, 0), false);
@@ -441,7 +444,7 @@ struct Lummy : AppBase {
                 clickAt = 0;
                 if (ui.time - toggledAt < GetDoubleClickTime() / 1000.0 + 0.1) engine.Pause(engine.State() != PlayState::Paused);
                 toggledAt = -10;
-                shell.ToggleFullscreen();
+                if (shell.mini) shell.SetMini(false); else shell.ToggleFullscreen();
             } else if (panel || inspect) panel = inspect = false;
             else clickAt = ui.time + 0.22;
         }
@@ -471,13 +474,16 @@ struct Lummy : AppBase {
             seekPending = true; t = to;
         }
         if (seekPending && !ui.mouseDown) { seekPending = false; engine.SeekMs(seekHold); seekHoldUntil = ui.time + 0.5; }
+        if (canSeek) SeekMarks(s, len);
         g.Text(FormatTime(t), { r.x + 12, s.y, 58, s.h }, 12.5f, fg, DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Right);
         g.Text(len > 0 ? L"−" + FormatTime(len - t) : L"", { s.r() + 8, s.y, 60, s.h }, 12.5f, WithAlpha(fg, 0.8f));
         float pv = ui.Anim(MakeId("seek-pv"), canSeek && hover >= 0 ? 1.f : 0.f, 16.f);
         if (canSeek && hover >= 0) lastHover = hover;
         if (canSeek && pv > 0.01f) {
             std::wstring h = FormatTime((int64_t)(lastHover * len));
-            float tw = g.MeasureText(h, 12.5f) + 18;
+            std::wstring ch = ChapterAt((int64_t)(lastHover * len));
+            if (!ch.empty()) h = h + L"  ·  " + ch;
+            float tw = g.MeasureText(h, 12.5f) + 24;
             ID2D1Bitmap* b = sawVideo && FileExists(current) ? Preview((int64_t)(lastHover * len), len) : nullptr;
             float bw = 0, bh = 0;
             if (b) { auto sz = b->GetSize(); bw = 200; bh = std::min(150.f, bw * sz.height / std::max(1.f, sz.width)); bw = bh * sz.width / std::max(1.f, sz.height); }
@@ -601,6 +607,88 @@ struct Lummy : AppBase {
         if (!engine.Snapshot(path)) { shell.Toast(T("save.failed"), Glyph::Warning); return; }
         shell.Toast(T("snap.saved"), Glyph::Picture, T("snap.show"), [path] { Files::ShowInExplorer(path); }, 6);
     }
+    // ---- Loop, chapters, picture, mini window ----------------------------------
+
+    int64_t loopA = -1, loopB = -1;
+    void ABLoop() {
+        if (view != View::Player || engine.LengthMs() <= 0) return;
+        int64_t t = Time();
+        if (loopA < 0) { loopA = t; shell.Osd(TF("loop.a", { FormatTime(t) }), Glyph::RepeatOne); }
+        else if (loopB < 0 && t > loopA + 500) { loopB = t; shell.Osd(TF("loop.on", { FormatTime(loopA), FormatTime(loopB) }), Glyph::RepeatAll); Seek(loopA); }
+        else { loopA = loopB = -1; shell.Osd(T("loop.off"), Glyph::RepeatAll); }
+        shell.needFrame = true;
+    }
+    std::vector<Engine::Mark> marks; std::wstring marksFor;
+    std::wstring ChapterAt(int64_t ms) const {
+        std::wstring n;
+        for (size_t i = 0; i < marks.size() && marks[i].ms <= ms; ++i) n = marks[i].name.empty() ? TF("chapter", { std::to_wstring(i + 1) }) : marks[i].name;
+        return marks.size() > 1 ? n : L"";
+    }
+    // Chapter starts and the A-B loop drawn over the seek bar.
+    void SeekMarks(const RectF& s, int64_t len) {
+        Ui& ui = shell.ui; Gfx& g = shell.gfx;
+        if (marksFor != current && engine.State() == PlayState::Playing) { marksFor = current; marks = engine.ChapterMarks(); }
+        float cy = s.y + s.h / 2;
+        for (size_t i = 1; i < marks.size(); ++i) { float x = s.x + s.w * (float)marks[i].ms / len; g.FillRect({ x - 1, cy - 4, 2, 8 }, Rgba(0x000000, 0.7f)); }
+        if (loopA >= 0) {
+            float a = s.x + s.w * (float)loopA / len, b = loopB > loopA ? s.x + s.w * (float)loopB / len : a + 2;
+            float in = ui.Appear(MakeId("loop-in", (uint64_t)loopA), 10.f);
+            g.FillRound({ a, cy - 5, std::max(2.f, (b - a) * in), 10 }, 5, WithAlpha(ui.pal.accent, 0.45f));
+            g.FillRound({ a - 1.5f, cy - 8, 3, 16 }, 1.5f, ui.pal.accent);
+            if (loopB > loopA) g.FillRound({ b - 1.5f, cy - 8, 3, 16 }, 1.5f, ui.pal.accent);
+        }
+    }
+    float adj[4] = { 1, 1, 1, 1 };   // brightness, contrast, saturation, gamma: for this session
+    void ApplyAdjust() { engine.SetAdjust(adj[0], adj[1], adj[2], adj[3]); }
+    void AdjustDialog() {
+        DialogSpec d{ T("adj.title"), T("adj.body"), { { T("close"), BtnStyle::Primary, nullptr } } };
+        d.width = 440; d.contentH = 4 * 44 + 44;
+        d.content = [this](const RectF& r) {
+            Ui& ui = shell.ui;
+            static const char* names[] = { "adj.bright", "adj.contrast", "adj.sat", "adj.gamma" };
+            static const float top[] = { 2, 2, 3, 2.5f }, low[] = { 0, 0, 0, 0.2f };
+            for (int i = 0; i < 4; ++i) {
+                float y = r.y + i * 44, v = adj[i];
+                ui.g.Text(T(names[i]), { r.x, y, 120, 36 }, 13.5f, ui.pal.text);
+                if (ui.Slider(MakeId(names[i]), { r.x + 124, y + 5, r.w - 180, 26 }, v, low[i], top[i], T(names[i]))) { adj[i] = std::abs(v - 1) < 0.04f ? 1.f : v; ApplyAdjust(); }
+                ui.g.Text(std::to_wstring((int)std::lround(adj[i] * 100)) + L" %", { r.r() - 50, y, 50, 36 }, 12.5f, ui.pal.textDim, DWRITE_FONT_WEIGHT_NORMAL, Align::Right);
+            }
+            bool changed = adj[0] != 1 || adj[1] != 1 || adj[2] != 1 || adj[3] != 1;
+            if (ui.Button(MakeId("adj-reset"), { r.x, r.y + 4 * 44 + 4, 150, 32 }, T("adj.reset"), BtnStyle::Secondary, changed)) { for (auto& a : adj) a = 1; ApplyAdjust(); }
+        };
+        shell.Dialog(d);
+    }
+    void ToggleMini() {
+        if (shell.mini) { shell.SetMini(false); return; }
+        if (view != View::Player || playerError) return;
+        unsigned vw = 16, vh = 9;
+        if (!engine.DisplaySize(vw, vh) || !vw || !vh) { vw = 16; vh = 9; }
+        float W = vh > vw ? 260.f : 440.f, H = std::clamp(W * vh / vw, 150.f, 470.f);
+        panel = inspect = false;
+        shell.SetMini(true, W, H);
+    }
+    // In the mini window: play controls in the middle, the time along the bottom, and the way back.
+    void DrawMini(const RectF& w, float c) {
+        Ui& ui = shell.ui; Gfx& g = shell.gfx;
+        const D2D1_COLOR_F fg = Rgba(0xFFFFFF);
+        g.SetOpacity(c);
+        g.FillRoundGradient({ 0, 0, w.w, w.h }, 0, Rgba(0x000000, 0.5f), Rgba(0x000000, 0.25f), false);
+        shell.CaptionHole({ w.w - 44, 0, 44, kCap });
+        ui.Label("title", StemOf(current), { 12, 0, w.w - 60, kCap }, 12.5f, fg, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        if (ui.IconButton(MakeId("m-exit"), { w.w - 40, 5, 34, 30 }, Glyph::OpenIn, fg, true, T("mini.exit") + L"  (T)", 14)) { g.SetOpacity(1); shell.SetMini(false); return; }
+        float cx = w.w / 2, cy = w.h / 2 + 4;
+        bool playing = engine.State() == PlayState::Playing || engine.State() == PlayState::Opening;
+        if (ui.IconButton(MakeId("m-prev"), { cx - 76, cy - 18, 36, 36 }, Glyph::Rewind, fg, true, T("skip.back") + L"  (J)", 16)) Skip(-10);
+        if (ui.RoundPrimary(MakeId("m-play"), cx, cy, 22, playing ? Glyph::Pause : Glyph::Play, T(playing ? "media.pause" : "media.play"), 17)) Toggle();
+        if (ui.IconButton(MakeId("m-next"), { cx + 40, cy - 18, 36, 36 }, Glyph::Forward, fg, true, T("skip.forward") + L"  (L)", 16)) Skip(10);
+        int64_t len = engine.LengthMs(), t = std::min(Time(), std::max<int64_t>(len, 0));
+        float v = len > 0 ? (float)((double)t / len) : 0;
+        RectF s{ 12, w.h - 30, w.w - 24, 22 };
+        if (ui.Slider(MakeId("m-seek"), s, v, 0, 1, T("position"), nullptr, len > 0 ? 5000.f / len : 0.05f, 4) && len > 0) { seekHold = (int64_t)(v * len); seekHoldUntil = ui.time + 0.5; engine.SeekMs(seekHold); }
+        if (ui.Hover({ 0, cy - 30, w.w, w.h - cy + 30 })) overChrome = true;
+        g.SetOpacity(1);
+    }
+
     std::vector<MenuItem> PictureMenu() {
         std::vector<MenuItem> v;
         MenuItem asp{ T("pic.aspect"), L"", Glyph::Aspect };
@@ -616,6 +704,9 @@ struct Lummy : AppBase {
             v.push_back(m);
         }
         v.push_back({ T("snap"), L"C", Glyph::Picture, [this] { Snap(); } });
+        v.push_back({ T(loopA < 0 ? "loop.start" : loopB < 0 ? "loop.end" : "loop.clear"), L"B", Glyph::RepeatOne, [this] { ABLoop(); }, loopB > loopA && loopA >= 0 });
+        v.push_back({ T("adj.title"), L"", Glyph::Color, [this] { AdjustDialog(); } });
+        v.push_back({ T(shell.mini ? "mini.exit" : "mini"), L"T", Glyph::Mini, [this] { ToggleMini(); }, shell.mini });
         v.push_back(MenuItem::Sep());
         v.push_back({ T("info"), L"I", Glyph::Info, [this] { ToggleInspector(); }, inspect });
         v.push_back({ T("location"), L"", Glyph::Folder, [this] { Files::ShowInExplorer(current); } });
@@ -1076,7 +1167,7 @@ struct Lummy : AppBase {
     EngineOptions started_;            // options of the file on screen
 
     std::vector<std::pair<std::wstring, const char*>> Shortcuts() override {
-        return { { T("key.space"), "sc.play" }, { L"J  L", "sc.skip" }, { L"←  →", "sc.seek5" }, { L"↑  ↓", "sc.volume" }, { L"M", "sc.mute" }, { L"F", "sc.full" }, { L"N  P", "sc.nextprev" }, { L"A", "sc.audio" }, { L"S", "sc.subs" }, { L"G  H", "sc.subdelay" }, { L"+  −", "sc.speed" }, { L"E", "sc.frame" }, { L"C", "sc.snap" }, { L"Z", "sc.fill" }, { L"I", "sc.info" }, { L"Q", "sc.queue" }, { L"Esc", "sc.back" } };
+        return { { T("key.space"), "sc.play" }, { L"J  L", "sc.skip" }, { L"←  →", "sc.seek5" }, { L"↑  ↓", "sc.volume" }, { L"M", "sc.mute" }, { L"F", "sc.full" }, { L"N  P", "sc.nextprev" }, { L"A", "sc.audio" }, { L"S", "sc.subs" }, { L"G  H", "sc.subdelay" }, { L"+  −", "sc.speed" }, { L"E", "sc.frame" }, { L"C", "sc.snap" }, { L"Z", "sc.fill" }, { L"B", "sc.loop" }, { L"T", "sc.mini" }, { L"I", "sc.info" }, { L"Q", "sc.queue" }, { L"Esc", "sc.back" } };
     }
     void Key(UINT k, bool ctrl, bool shift, bool alt) override {
         if (alt) { if (k == VK_RETURN && view == View::Player) shell.ToggleFullscreen(); if (k == VK_LEFT && view == View::Home) Key(VK_BROWSER_BACK, false, false, false); return; }
@@ -1109,6 +1200,8 @@ struct Lummy : AppBase {
         case 'H': Delay(Engine::Kind::Subtitle, 50); break;
         case 'E': engine.NextFrame(); break;
         case 'C': Snap(); break;
+        case 'B': ABLoop(); break;
+        case 'T': ToggleMini(); break;
         case 'Z': SetPicture(aspect, !fill); break;
         case 'I': ToggleInspector(); break;
         case 'Q': panel = !panel; inspect = false; break;

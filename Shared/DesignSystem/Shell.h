@@ -60,6 +60,7 @@ struct Shell {
     Ui ui;
     float dpi = 96.f;
     bool darkTarget = true, active = true, fullscreen = false, cursorHidden = false, needFrame = true;
+    bool mini = false;                   // small window that stays above the others, in a corner
     bool backdrop = false;
     bool activatingClick = false;        // this press only brought the window to the front
     bool forceDark = false;              // the current view is always dark (over video or pictures)
@@ -69,6 +70,7 @@ struct Shell {
     uint32_t accentOverride = 0;         // temporary accent (0 = the user's)
 
     void ToggleFullscreen();
+    void SetMini(bool on, float w = 0, float h = 0);     // w x h DIPs, at the bottom right of the screen; off puts the window back
     void SetTheme(const std::wstring& mode);             // "auto", "light", "dark"
     void SetLanguage(const std::wstring& code);
     uint32_t AccentRgb() const;
@@ -124,7 +126,7 @@ private:
     std::vector<RectF> holes_, holesNext_;
     RectF capMin_, capMax_, capClose_;
     bool maxHover_ = false, maxDown_ = false, trackNc_ = false, trackCl_ = false;
-    WINDOWPLACEMENT placement_{ sizeof(WINDOWPLACEMENT) };
+    WINDOWPLACEMENT placement_{ sizeof(WINDOWPLACEMENT) }, miniPlacement_{ sizeof(WINDOWPLACEMENT) };
     LARGE_INTEGER qpcFreq_{}, qpcLast_{};
     double wakeAt_ = 0;
     bool inFrame_ = false;
