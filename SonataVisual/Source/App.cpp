@@ -12,8 +12,8 @@
 const AppInfo kApp{ L"SonataVisual", L"Sonata Visual", APP_VERSION, 0xE85C93, 0xC02A63, 1240, 800, 640, 480, false, APP_CHANNEL };
 
 namespace {
-enum class Page { Songs, Albums, Artists, Genres, Folders, Favs, Recent, Most, History, Playlist, Album, Group, Settings };
-struct Place { Page page = Page::Albums; std::wstring arg; int64_t id = 0; int kind = 0; bool operator==(const Place&) const = default; };
+enum class Page { Songs, Albums, Artists, Genres, Folders, Favs, Recent, Most, History, Home, Playlist, Album, Group, Settings };
+struct Place { Page page = Page::Home; std::wstring arg; int64_t id = 0; int kind = 0; bool operator==(const Place&) const = default; };
 
 struct EqPreset { const char* name; std::array<float, 10> db; };
 const EqPreset kPresets[] = {
@@ -67,6 +67,7 @@ struct Sonata : AppBase {
     std::set<Track*> sel; Track* anchor = nullptr;
     int sortBy = 0; bool sortDesc = false;
     std::vector<Track*> view; std::vector<int> albumView;
+    std::vector<int> homePlayed, homeAdded, homeMost, homeOld;     // albums for the shelves of the home page
     bool dirty = true;
     std::array<float, 10> eq{}; bool eqOn = false;
     TagEdit edit;
@@ -87,7 +88,7 @@ struct Sonata : AppBase {
         ApplyVolume(); audio.SetEq(eqOn, eq); audio.SetCrossfade(Settings::GetFloat(L"crossfade", 0));
         lib.changed = [this] { dirty = true; shell.needFrame = true; };
         if (!lib.Load(AppDataDir() + L"\\library.db")) { MessageBoxW(shell.hwnd, T("db.failed").c_str(), kApp.name, MB_ICONERROR); return false; }
-        at.page = (Page)std::clamp(Settings::GetInt(L"page", (int)Page::Albums), 0, (int)Page::History);
+        at.page = (Page)std::clamp(Settings::GetInt(L"page", (int)Page::Home), 0, (int)Page::Home);
         MediaActions a;
         a.play = [this] { if (audio.State() != PlayState::Playing) Toggle(); };
         a.pause = [this] { if (audio.State() == PlayState::Playing) Toggle(); };
@@ -358,7 +359,7 @@ struct Sonata : AppBase {
         back.push_back(at); if (back.size() > 40) back.erase(back.begin());
         at = p; search.clear();
         Entered();
-        if (p.page <= Page::History) Settings::SetInt(L"page", (int)p.page);
+        if (p.page <= Page::Home) Settings::SetInt(L"page", (int)p.page);
     }
     void Back() {
         if (nowOpen) { nowOpen = false; shell.needFrame = true; return; }
@@ -395,6 +396,22 @@ struct Sonata : AppBase {
             break;
         }
         case Page::Albums: for (size_t i = 0; i < lib.albums.size(); ++i) albumView.push_back((int)i); break;
+        case Page::Home: {
+            std::map<const Track*, int> of; std::vector<int> plays(lib.albums.size());
+            for (size_t i = 0; i < lib.albums.size(); ++i) for (Track* t : lib.albums[i].tracks) { of[t] = (int)i; plays[i] += t->plays; }
+            homePlayed.clear(); homeAdded.clear(); homeMost.clear(); homeOld.clear();
+            std::set<int> seen;
+            for (Track* t : lib.History()) if (auto it = of.find(t); it != of.end() && seen.insert(it->second).second) homePlayed.push_back(it->second);
+            for (size_t i = 0; i < lib.albums.size(); ++i) { homeAdded.push_back((int)i); if (plays[i] > 0) homeMost.push_back((int)i); }
+            std::stable_sort(homeAdded.begin(), homeAdded.end(), [&](int a, int b) { return lib.albums[a].added > lib.albums[b].added; });
+            std::stable_sort(homeMost.begin(), homeMost.end(), [&](int a, int b) { return plays[a] > plays[b]; });
+            // Albums not heard for a month or never, in a new order each time the page opens.
+            int64_t month = time(nullptr) - 30 * 86400;
+            for (size_t i = 0; i < lib.albums.size(); ++i) { int64_t last = 0; for (Track* t : lib.albums[i].tracks) last = std::max(last, t->lastPlay); if (last < month && !seen.count((int)i)) homeOld.push_back((int)i); }
+            for (size_t i = homeOld.size(); i > 1; --i) std::swap(homeOld[i - 1], homeOld[rand() % i]);
+            view = lib.all;          // what the play button and the space bar play from here
+            break;
+        }
         default: break;
         }
         if (at.page == Page::Group && search.empty()) for (size_t i = 0; i < lib.albums.size(); ++i) { auto& a = lib.albums[i]; for (Track* t : a.tracks) if ((at.kind == 0 ? t->AlbumArtist() : t->genre) == at.arg) { albumView.push_back((int)i); break; } }
@@ -481,7 +498,7 @@ struct Sonata : AppBase {
             bool on = (at == p || (p.page == Page::Folders && at.page == p.page)) && search.empty();
             if (b.Item((uint64_t)p.page * 100 + p.id, label, icon, on, ctx)) Go(p);
         };
-        item(T("nav.albums"), Glyph::Album, { Page::Albums }); item(T("nav.songs"), Glyph::Music, { Page::Songs }); item(T("nav.artists"), Glyph::Person, { Page::Artists });
+        item(T("nav.home"), Glyph::Home, { Page::Home }); item(T("nav.albums"), Glyph::Album, { Page::Albums }); item(T("nav.songs"), Glyph::Music, { Page::Songs }); item(T("nav.artists"), Glyph::Person, { Page::Artists });
         item(T("nav.genres"), Glyph::Tag, { Page::Genres }); item(T("nav.folders"), Glyph::Folder, { Page::Folders });
         b.Head("nav.smart");
         item(T("nav.favs"), Glyph::Heart, { Page::Favs }); item(T("nav.recent"), Glyph::Clock, { Page::Recent }); item(T("nav.most"), Glyph::Up, { Page::Most }); item(T("nav.history"), Glyph::History, { Page::History });
@@ -530,6 +547,7 @@ struct Sonata : AppBase {
             if (lib.albums.empty()) g.Text(T("albums.none"), { x, y, W, 40 }, 14, ui.pal.textDim);
             y = AlbumGrid(albumView, x, y, W, v); break;
         }
+        case Page::Home: y = DrawHome(x, y, W, v); break;
         case Page::Songs: Header(T("nav.songs"), Total(view), x, y, W, L"", 0); y = TrackTable(view, x, y, W, v, false); break;
         case Page::Favs: Simple("nav.favs", "favs.none", Glyph::HeartFill, x, y, W, v); break;
         case Page::Recent: Simple("nav.recent", "home.none.d", Glyph::Clock, x, y, W, v); break;
@@ -590,6 +608,35 @@ struct Sonata : AppBase {
         y += cs ? cs + 28 : 134.f;
     }
 
+    // Home: a greeting and shelves of albums, so the first thing seen is the person's own music.
+    float DrawHome(float x, float y, float W, const RectF& clip) {
+        Ui& ui = shell.ui; Gfx& g = shell.gfx;
+        SYSTEMTIME st; GetLocalTime(&st);
+        const char* hello = st.wHour < 6 ? "home.night" : st.wHour < 13 ? "home.morning" : st.wHour < 21 ? "home.afternoon" : "home.night";
+        ui.Label("home-h", T(hello), { x, y, W - 200, 40 }, 30, ui.pal.text, DWRITE_FONT_WEIGHT_BOLD);
+        g.Text(TN("songs", lib.all.size()) + L" · " + TN("albums", lib.albums.size()), { x, y + 40, W, 20 }, 12.5f, ui.pal.textFaint);
+        if (ui.Button(MakeId("home-mix"), { x + W - 170, y + 4, 170, 36 }, T("home.mix"), BtnStyle::Primary, !lib.all.empty(), Glyph::Shuffle)) PlayList(lib.all, 0, true);
+        y += 84;
+        int cols = std::max(2, (int)((W + 18) / 186));
+        auto shelf = [&](const char* name, std::vector<int> v) {
+            if (v.empty()) return;
+            if ((int)v.size() > cols) v.resize(cols);
+            ui.Label(name, T(name), { x, y, W, 28 }, 19, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD); y += 38;
+            y = AlbumGrid(v, x, y, W, clip) + 18;
+        };
+        shelf("home.played", homePlayed);
+        shelf("home.added", homeAdded);
+        shelf("home.most", homeMost);
+        if (lib.artists.size() > 1) {
+            // Artists with the most songs first: the ones the library is really about.
+            std::vector<Group> a = lib.artists; std::stable_sort(a.begin(), a.end(), [](auto& p, auto& q) { return p.tracks.size() > q.tracks.size(); });
+            if ((int)a.size() > cols) a.resize(cols);
+            ui.Label("home.artists", T("home.artists"), { x, y, W, 28 }, 19, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD); y += 38;
+            y = GroupGrid(a, 0, x, y, W, clip) + 18;
+        }
+        shelf("home.rediscover", homeOld);
+        return y;
+    }
     float AlbumGrid(const std::vector<int>& v, float x, float y, float W, const RectF& clip) {
         Ui& ui = shell.ui; Gfx& g = shell.gfx;
         float gap = 18; int cols = std::max(2, (int)((W + gap) / (168 + gap))); float cw = (W - gap * (cols - 1)) / cols, rh = cw + 60;
