@@ -1,8 +1,8 @@
 {
   "library": {
     "notes": {
-      "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
-      "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
+      "es": "Las tres aplicaciones aparecen en «Abrir con» de Windows tras instalarlas, y descripciones al día.",
+      "en": "All three apps appear in Windows «Open with» once installed, and refreshed descriptions."
     }
   },
   "apps": [
@@ -10,8 +10,8 @@
       "id": "LummyVisual",
       "name": "Lummy Visual",
       "notes": {
-        "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
-        "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
+        "es": "Vista previa del fotograma al pasar por la barra de tiempo, miniaturas que se mueven al dejar el puntero y captura de fotogramas (C). Windows ya las ofrece en «Abrir con» y en Aplicaciones predeterminadas. Nueva hoja de atajos de teclado (F1 o ?), cuadrículas animadas y varios archivos abiertos a la vez llegan juntos.",
+        "en": "Frame preview while hovering the seek bar, thumbnails that move when you hover them, and frame capture (C). Windows now offers them in «Open with» and Default apps. New keyboard shortcuts sheet (F1 or ?), animated grids, and several files opened at once arrive together."
       },
       "licences": {
         "LibVLC - LGPL 2.1": "third_party/taglib/COPYING.LGPL"
@@ -21,8 +21,8 @@
       "id": "SonataVisual",
       "name": "Sonata Visual",
       "notes": {
-        "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
-        "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
+        "es": "Letras sincronizadas (.lrc o etiquetas), página de inicio, sigue con música parecida al acabar la cola, temporizador para dormir y portada que late con la música. Windows ya las ofrece en «Abrir con» y en Aplicaciones predeterminadas. Nueva hoja de atajos de teclado (F1 o ?), cuadrículas animadas y varios archivos abiertos a la vez llegan juntos.",
+        "en": "Synced lyrics (.lrc or tags), a home page, keeps playing similar music when the queue ends, a sleep timer and a cover that pulses with the music. Windows now offers them in «Open with» and Default apps. New keyboard shortcuts sheet (F1 or ?), animated grids, and several files opened at once arrive together."
       },
       "licences": {
         "miniaudio": "third_party/miniaudio/LICENSE",
@@ -38,8 +38,8 @@
       "id": "FramedVisual",
       "name": "Framed Visual",
       "notes": {
-        "es": "Primera versión que llega por el sistema de actualizaciones. «Acerca de» indica que es código abierto, hecho con ayuda de IA.",
-        "en": "The first version delivered by the update system. The About section says it is open source, made with AI assistance."
+        "es": "Flechas a los lados para pasar de foto y botón Editar visible. Windows ya las ofrece en «Abrir con» y en Aplicaciones predeterminadas. Nueva hoja de atajos de teclado (F1 o ?), cuadrículas animadas y varios archivos abiertos a la vez llegan juntos.",
+        "en": "Side arrows to move between photos and a visible Edit button. Windows now offers them in «Open with» and Default apps. New keyboard shortcuts sheet (F1 or ?), animated grids, and several files opened at once arrive together."
       },
       "licences": {
         "libjxl": "third_party/libjxl/LICENSE",

@@ -1,11 +1,12 @@
 # Pruebas
 
-Comprobado el 21 de diciembre de 2026 en Windows 11 x64, un solo equipo.
+Comprobado el 23 de diciembre de 2026 en Windows 11 x64, un solo equipo.
 
 ```powershell
 out\Release\Tests\AudioTests.exe out\media   # motor de sonido y etiquetas
 out\Release\Tests\FolderTests.exe           # carpetas, subcarpetas y colecciones
 out\Release\Tests\EditTests.exe <carpeta vacía> <JPEG con giro EXIF>   # editor de fotos
+out\Release\Tests\AssocTests.exe          # «Abrir con»: registra tipos inventados en HKCU, mira lo que ofrece Windows y lo borra todo
 python Tests\check_texts.py           # todos los textos existen en los dos idiomas
 python Tests\release_server.py "builds\Visual Library\packages" --kbps 4000 --cut 6000000 --cuts 2
 ```
@@ -66,3 +67,11 @@ Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin 
 - HEIC y RAW, copiar al portapapeles, arrastrar y soltar.
 - Reordenar, importar y exportar listas. Bandeja del sistema.
 - Varios monitores con distinta escala, Narrador, Snap Layouts, suspensión, Windows 10 y otros equipos.
+
+## 0.4.0
+
+- «Abrir con»: una copia instalada en `out\assoc-real` se registró con `--register`; Windows ofreció Lummy Visual para .mp4 y .mkv, y «Reproducir con Lummy Visual» en las carpetas. Después `AssocTests unregister` lo quitó todo sin tocar las otras entradas de .mp4.
+- Sonata: letras en ventana ancha y estrecha siguiendo la canción, cola que sigue con música parecida, temporizador «al final de la canción» que pausa, página de inicio y marca de la canción que suena.
+- Lummy: vista previa en la barra de tiempo, miniaturas que se mueven al pasar el puntero y captura de fotograma en Imágenes.
+- Framed: flechas a los lados, botón Editar, tres archivos abiertos por separado que llegan juntos («1 de 3»).
+- Las tres: hoja de atajos con F1 y con ?, cuadrículas que entran escalonadas.

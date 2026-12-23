@@ -16,7 +16,7 @@
 - Lummy: mientras se ven los controles, tapan los subtítulos.
 - Framed: los SVG no tienen miniatura en la tira. El editor no amplía la foto, no copia los cambios de una foto a otra ni abre imágenes de más de 80 megapíxeles, animadas o vectoriales.
 - Sonata: guardar las etiquetas reescribe el archivo aunque no se haya cambiado nada. Hasta 63 carpetas vigiladas.
-- Sonata: sin letras de canciones ni servicios en línea.
+- Sonata: sin servicios en línea (las letras salen de archivos .lrc o de las etiquetas, no se descargan).
 - Cancelar una descarga con la conexión muerta puede tardar unos segundos.
 - Una actualización descarga la aplicación completa. En Lummy son unos 18 MB.
 - Si el ordenador se apaga justo entre los dos cambios de nombre de una actualización, la aplicación queda con su nombre provisional hasta que se abre Visual Library, que la recupera.

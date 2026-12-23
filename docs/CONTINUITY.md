@@ -1,6 +1,6 @@
 # Continuidad
 
-Para retomar el proyecto en otro momento, otro ordenador u otra sesión. Actualizado el 21 de diciembre de 2026.
+Para retomar el proyecto en otro momento, otro ordenador u otra sesión. Actualizado el 23 de diciembre de 2026.
 
 ## Hecho
 
@@ -8,6 +8,7 @@ Para retomar el proyecto en otro momento, otro ordenador u otra sesión. Actuali
 - Sistema de actualizaciones en las cuatro, con vuelta a la versión anterior.
 - Repositorio público, acciones de GitHub, paquetes firmados y publicaciones beta.
 - Licencia MIT, componentes de terceros revisados y créditos.
+- Desde la 0.4.0 cada aplicación se registra en «Abrir con» al instalarse (Shared/WindowsIntegration/Assoc.cpp) y lo quita al desinstalarse; nunca cambia la aplicación predeterminada.
 
 ## Pendiente
 
