@@ -79,6 +79,9 @@ public:
     void AnimSet(Id id, float v) { anims_[id] = v; }
     // 0..1 progress that starts at 0 the first time it is asked for after AnimSet(id, 0); for entrances.
     float Appear(Id id, float speed = 12.f) { if (!anims_.count(id)) anims_[id] = 0; return Anim(id, 1.f, speed); }
+    float Peek(Id id) const { auto it = anims_.find(id); return it == anims_.end() ? 1.f : it->second; }   // without advancing it
+    // Entrance of the k-th thing on a page, from the page's Appear progress: each one a moment after the one before.
+    static float Stagger(float in, int k) { float d = 0.05f * (float)std::min(k, 12); float e = std::clamp((in - d) / (1 - d), 0.f, 1.f); return e * e * (3 - 2 * e); }
 
     bool Hover(const RectF& r) const { return r.contains(mx, my) && hitClip_.contains(mx, my) && !Blocked(); }
     // Overlays register their rect; next frame, widgets outside an overlay do not see the pointer there.

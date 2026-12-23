@@ -742,7 +742,7 @@ struct Framed : AppBase {
     void GoFolder(const std::wstring& to) { Go(place, coll, to); }
     void Go(Place p, int id = 0, const std::wstring& to = L"") {
         scrolls[ScrollKey()] = galScroll.target;
-        search.clear(); place = p; coll = id; at = to; Filter();
+        search.clear(); place = p; coll = id; at = to; Filter(); shell.ui.AnimSet(MakeId("page"), 0);
         auto k = scrolls.find(ScrollKey());
         galScroll.target = k == scrolls.end() ? 0 : k->second;
         shell.needFrame = true;
@@ -798,6 +798,7 @@ struct Framed : AppBase {
         Ui& ui = shell.ui; Gfx& g = shell.gfx;
         shell.forceDark = false; shell.cursorHidden = false; shell.toastBottom = 24;
         if (!gallery.scanned) gallery.Scan();
+        const float pageIn = ui.Appear(MakeId("page"), 9.f);
         float side = SideBar::Width(w);
         DrawSide({ 0, 0, side, w.h });
         if (settings) return;
@@ -888,13 +889,15 @@ struct Framed : AppBase {
         float gap = 8;
         int cols = std::max(2, (int)((inner + gap) / (150 + gap))), open = -1;
         float cw = (inner - gap * (cols - 1)) / cols, rh = cw + gap;
+        const float base = g.Opacity(); struct Keep { Gfx& g; float o; ~Keep() { g.SetOpacity(o); } } keep{ g, base }; int seen = 0;
         for (size_t k = 0; k < groups.size(); ++k) {
             int a = (int)groups[k].second, n = (int)(k + 1 < groups.size() ? groups[k + 1].second : tiles.size()) - a, rows = (n + cols - 1) / cols;
             if (!groups[k].first.empty()) { if (y > v.y - 40 && y < v.b()) ui.Label("month", groups[k].first, { m, y, inner, 26 }, 15, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD); y += 34; }
             int first = std::max(0, (int)((v.y - y) / rh)), last = std::min(rows, (int)((v.b() - y) / rh) + 1);
             for (int i = first * cols; i < std::min(n, last * cols); ++i) {
                 const std::wstring& p = tiles[a + i]->path;
-                RectF c{ m + (i % cols) * (cw + gap), y + (i / cols) * rh, cw, cw };
+                float e = Ui::Stagger(pageIn, seen++); g.SetOpacity(base * e);
+                RectF c{ m + (i % cols) * (cw + gap), y + (i / cols) * rh + 18 * (1 - e), cw, cw };
                 std::wstring name = FileNameOf(p);
                 if (!search.empty() || recent) name = FileNameOf(p.substr(0, p.find_last_of(L'\\'))) + L" · " + name;
                 float h = 0; bool ctx = false; Id id = MakeId(p, 2);

@@ -641,9 +641,11 @@ struct Sonata : AppBase {
         Ui& ui = shell.ui; Gfx& g = shell.gfx;
         float gap = 18; int cols = std::max(2, (int)((W + gap) / (168 + gap))); float cw = (W - gap * (cols - 1)) / cols, rh = cw + 60;
         int rows = ((int)v.size() + cols - 1) / cols, a = std::max(0, (int)((clip.y - y) / rh)), b = std::min(rows, (int)((clip.b() - y) / rh) + 1);
+        const float base = g.Opacity(); struct Keep { Gfx& g; float o; ~Keep() { g.SetOpacity(o); } } keep{ g, base };
         for (int i = a * cols; i < std::min((int)v.size(), b * cols); ++i) {
             const Album& al = lib.albums[v[i]];
-            RectF c{ x + (i % cols) * (cw + gap), y + (i / cols) * rh, cw, cw };
+            float e = Ui::Stagger(ui.Peek(MakeId("page")), i - a * cols); g.SetOpacity(base * e);
+            RectF c{ x + (i % cols) * (cw + gap), y + (i / cols) * rh + 18 * (1 - e), cw, cw };
             float h = 0; bool ctx = false;
             std::wstring who = al.artist == L"\x1" ? T("various") : al.artist;
             RectF pb{ c.r() - 54, c.b() - 54, 44, 44 };
@@ -665,9 +667,11 @@ struct Sonata : AppBase {
         Ui& ui = shell.ui; Gfx& g = shell.gfx;
         float gap = 18; int cols = std::max(2, (int)((W + gap) / (150 + gap))); float cw = (W - gap * (cols - 1)) / cols, rh = cw + 58;
         int rows = ((int)v.size() + cols - 1) / cols, a = std::max(0, (int)((clip.y - y) / rh)), b = std::min(rows, (int)((clip.b() - y) / rh) + 1);
+        const float base = g.Opacity(); struct Keep { Gfx& g; float o; ~Keep() { g.SetOpacity(o); } } keep{ g, base };
         for (int i = a * cols; i < std::min((int)v.size(), b * cols); ++i) {
             const Group& q = v[i];
-            RectF c{ x + (i % cols) * (cw + gap), y + (i / cols) * rh, cw, cw };
+            float e = Ui::Stagger(ui.Peek(MakeId("page")), i - a * cols); g.SetOpacity(base * e);
+            RectF c{ x + (i % cols) * (cw + gap), y + (i / cols) * rh + 18 * (1 - e), cw, cw };
             float h = 0;
             if (ui.Area(MakeId(q.name, 4 + kind), { c.x, c.y, c.w, c.h + 44 }, q.name, &h)) { Go({ Page::Group, q.name, 0, kind }); return y + rows * rh; }
             if (ui.Hover({ c.x, c.y, c.w, c.h + 44 })) ui.wantHand = true;

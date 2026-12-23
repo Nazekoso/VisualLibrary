@@ -768,7 +768,7 @@ struct Lummy : AppBase {
     void GoFolder(const std::wstring& to) { Go(place, coll, to); }
     void Go(Place p, int id = 0, const std::wstring& to = L"") {
         scrolls[ScrollKey()] = homeScroll.target;
-        search.clear(); place = p; coll = id; at = to; Filter();
+        search.clear(); place = p; coll = id; at = to; Filter(); shell.ui.AnimSet(MakeId("page"), 0);
         auto k = scrolls.find(ScrollKey());
         homeScroll.target = k == scrolls.end() ? 0 : k->second;
         shell.needFrame = true;
@@ -815,6 +815,7 @@ struct Lummy : AppBase {
         float side = SideBar::Width(w);
         DrawSide({ 0, 0, side, w.h });
         if (view != View::Home) return;
+        const float pageIn = ui.Appear(MakeId("page"), 9.f);
         // Caption: search and actions.
         float ax = w.w - 150 - 2 * 36, m = side + 28, inner = w.w - side - 56;
         shell.CaptionHole({ ax, 4, 2 * 36, 32 });
@@ -929,9 +930,11 @@ struct Lummy : AppBase {
             int cols = std::max(2, (int)((inner + gap) / (232 + gap)));
             float cw = (inner - gap * (cols - 1)) / cols, ch = cw * 9 / 16, rowH = ch + 62;
             int rows = ((int)shown.size() + cols - 1) / cols, first = std::max(0, (int)((v.y - y) / rowH)), last = std::min(rows, (int)((v.b() - y) / rowH) + 1), open_ = -1;
+            const float base = g.Opacity(); struct Keep { Gfx& g; float o; ~Keep() { g.SetOpacity(o); } } keep{ g, base };
             for (int i = first * cols; i < std::min((int)shown.size(), last * cols); ++i) {
                 const VideoItem& it = *shown[i];
-                RectF c{ m + (i % cols) * (cw + gap), y + (i / cols) * rowH, cw, ch };
+                float e = Ui::Stagger(pageIn, i - first * cols); g.SetOpacity(base * e);
+                RectF c{ m + (i % cols) * (cw + gap), y + (i / cols) * rowH + 18 * (1 - e), cw, ch };
                 float hv = 0; bool ctx = false;
                 std::wstring meta = it.meta.w ? Quality(it.meta.w, it.meta.h) + L" · " : L"";
                 std::wstring ext = ExtOf(it.path); CharUpperBuffW(ext.data(), (DWORD)ext.size());
