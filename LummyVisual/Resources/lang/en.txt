@@ -143,3 +143,6 @@ unseen.none = There is nothing left to watch.
 assoc.kind = Video
 assoc.desc = Video player of the Visual Library suite.
 assoc.folder = Play with Lummy Visual
+snap = Capture frame
+snap.saved = Frame saved in Pictures
+snap.show = Show

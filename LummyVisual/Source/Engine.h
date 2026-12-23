@@ -33,6 +33,7 @@ public:
     void Pause(bool p);
     void SeekMs(int64_t ms);
     void NextFrame();
+    bool Snapshot(const std::wstring& pngPath);      // the frame on screen, at the video's own size
 
     bool Failed() const { return failed_; }         // libVLC could not start
     PlayState State() const { return state_; }
@@ -98,6 +99,7 @@ struct VideoMeta { int64_t ms = 0; int w = 0, h = 0; };
 // Any thread with COM. Windows first, libVLC for formats Windows cannot read.
 VideoMeta ReadVideoMeta(const std::wstring& path);
 Pixels VideoThumbnail(const std::wstring& path, UINT size);
+Pixels VideoFrameAt(const std::wstring& path, int64_t ms, UINT size);   // a picture near that moment, for the seek bar
 void StopProbe();
 
 bool IsVideoExt(const std::wstring& ext);

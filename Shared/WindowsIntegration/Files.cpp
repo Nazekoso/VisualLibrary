@@ -42,6 +42,13 @@ std::wstring PickSave(const Filter& f, const std::wstring& name, const std::wstr
     return r;
 }
 
+std::wstring PicturesFolder(const std::wstring& sub) {
+    PWSTR p = nullptr; std::wstring dir;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Pictures, KF_FLAG_CREATE, nullptr, &p))) dir = std::wstring(p) + L"\\" + sub;
+    CoTaskMemFree(p);
+    if (!dir.empty()) { int e = SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr); if (e != ERROR_SUCCESS && e != ERROR_ALREADY_EXISTS) dir.clear(); }
+    return dir;
+}
 void ShowInExplorer(const std::wstring& path) {
     if (PIDLIST_ABSOLUTE id = ILCreateFromPathW(path.c_str())) { SHOpenFolderAndSelectItems(id, 0, nullptr, 0); ILFree(id); }
 }

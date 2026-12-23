@@ -143,3 +143,6 @@ unseen.none = No te queda ningún vídeo por ver.
 assoc.kind = Vídeo
 assoc.desc = Reproductor de vídeo de la suite Visual Library.
 assoc.folder = Reproducir con Lummy Visual
+snap = Capturar fotograma
+snap.saved = Fotograma guardado en Imágenes
+snap.show = Mostrar

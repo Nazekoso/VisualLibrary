@@ -4,6 +4,8 @@
 #include "../../Shared/DesignSystem/Widgets.h"
 #include "../../Shared/WindowsIntegration/Media.h"
 #include "../../Shared/CommonInfrastructure/Queue.h"
+#include <map>
+#include <set>
 
 const AppInfo kApp{ L"LummyVisual", L"Lummy Visual", APP_VERSION, 0xFF8A3D, 0xC2500F, 1180, 760, 560, 420, true, APP_CHANNEL };
 
@@ -110,7 +112,7 @@ struct Lummy : AppBase {
         SetThreadExecutionState(ES_CONTINUOUS);
         engine.Shutdown();
         lib.Shutdown();
-        thumbs.Stop();
+        thumbs.Stop(); previewJobs.Clear(); previewJobs.Stop();
         StopProbe();
     }
     bool Message(UINT m, WPARAM w, LPARAM, LRESULT&) override { return MediaKeys::Message(m, w); }
@@ -471,12 +473,23 @@ struct Lummy : AppBase {
         if (seekPending && !ui.mouseDown) { seekPending = false; engine.SeekMs(seekHold); seekHoldUntil = ui.time + 0.5; }
         g.Text(FormatTime(t), { r.x + 12, s.y, 58, s.h }, 12.5f, fg, DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Right);
         g.Text(len > 0 ? L"−" + FormatTime(len - t) : L"", { s.r() + 8, s.y, 60, s.h }, 12.5f, WithAlpha(fg, 0.8f));
-        if (canSeek && hover >= 0) {
-            std::wstring h = FormatTime((int64_t)(hover * len));
+        float pv = ui.Anim(MakeId("seek-pv"), canSeek && hover >= 0 ? 1.f : 0.f, 16.f);
+        if (canSeek && hover >= 0) lastHover = hover;
+        if (canSeek && pv > 0.01f) {
+            std::wstring h = FormatTime((int64_t)(lastHover * len));
             float tw = g.MeasureText(h, 12.5f) + 18;
-            RectF q{ std::clamp(s.x + hover * s.w - tw / 2, 4.f, w.w - tw - 4), r.y - 34, tw, 26 };
-            g.Glass(q, 8, Rgba(0x14100E, 0.45f), Rgba(0x1C1D20, 0.95f));
-            g.Text(h, q, 12.5f, fg, DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Center);
+            ID2D1Bitmap* b = sawVideo && FileExists(current) ? Preview((int64_t)(lastHover * len), len) : nullptr;
+            float bw = 0, bh = 0;
+            if (b) { auto sz = b->GetSize(); bw = 200; bh = std::min(150.f, bw * sz.height / std::max(1.f, sz.width)); bw = bh * sz.width / std::max(1.f, sz.height); }
+            float boxW = std::max(tw, bw + 8);
+            float lift = 8 * (1 - pv);
+            RectF q{ std::clamp(s.x + lastHover * s.w - boxW / 2, 4.f, w.w - boxW - 4), r.y - 34 - (b ? bh + 8 : 0) + lift, boxW, 26 + (b ? bh + 8 : 0) };
+            g.SetOpacity(pv);
+            g.SoftShadow(q, 10, Rgba(0x000000, 0.35f), 14);
+            g.Glass(q, 10, Rgba(0x14100E, 0.45f), Rgba(0x1C1D20, 0.95f));
+            if (b) g.DrawBitmap(b, { q.x + 4, q.y + 4, q.w - 8, bh }, 1.f, true, 7);
+            g.Text(h, { q.x, q.b() - 26, q.w, 26 }, 12.5f, fg, DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Center);
+            g.SetOpacity(1);
         }
 
         float cy = r.y + 64, bh = 38;
@@ -521,7 +534,24 @@ struct Lummy : AppBase {
             g.Text(SpeedText(speed), q, 13, speed == 1 ? fg : ui.pal.accentText, DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Center);
         }
     }
-    bool seekPending = false;
+    bool seekPending = false; float lastHover = 0;
+    // Pictures for the seek bar: asked for while the pointer moves over it, kept for the file that is open.
+    Workers previewJobs{ 1 };
+    std::wstring previewFor; std::map<int, ComPtr<ID2D1Bitmap>> previews; std::set<int> previewAsked; int previewGen = 0;
+    int64_t PreviewStep(int64_t len) const { return std::max<int64_t>(2000, len / 150); }
+    ID2D1Bitmap* Preview(int64_t ms, int64_t len) {
+        Gfx& g = shell.gfx;
+        if (previewFor != current || previewGen != g.Generation()) { previewJobs.Clear(); previews.clear(); previewAsked.clear(); previewFor = current; previewGen = g.Generation(); }
+        int64_t step = PreviewStep(len); int b = (int)(ms / step);
+        if (previewAsked.insert(b).second) {
+            previewJobs.Run([this, path = current, b, at = b * step + step / 2] {
+                Pixels p = VideoFrameAt(path, at, 240);
+                if (p) Host::Post([this, path, b, p = std::move(p)] { if (path == previewFor) { previews[b] = shell.gfx.CreateBitmapBGRA(p.w, p.h, p.px.data(), p.w * 4); shell.needFrame = true; } });
+            });
+        }
+        for (int d = 0; d < 6; ++d) { if (auto it = previews.find(b - d); it != previews.end()) return it->second.Get(); if (auto it = previews.find(b + d); it != previews.end()) return it->second.Get(); }
+        return nullptr;
+    }
 
     // ---- Player menus ------------------------------------------------------
 
@@ -560,6 +590,17 @@ struct Lummy : AppBase {
         v.push_back(sync);
         return v;
     }
+    // Saves the frame on screen in Pictures\Lummy Visual, named after the video and the moment.
+    void Snap() {
+        if (!sawVideo || playerError) return;
+        std::wstring dir = Files::PicturesFolder(kApp.name);
+        if (dir.empty()) { shell.Toast(T("save.failed"), Glyph::Warning); return; }
+        std::wstring t = FormatTime(Time()); for (auto& ch : t) if (ch == L':') ch = L'.';
+        std::wstring file = dir + L"\\" + StemOf(current) + L" " + t;
+        std::wstring path = file + L".png"; for (int i = 2; FileExists(path); ++i) path = file + L" (" + std::to_wstring(i) + L").png";
+        if (!engine.Snapshot(path)) { shell.Toast(T("save.failed"), Glyph::Warning); return; }
+        shell.Toast(T("snap.saved"), Glyph::Picture, T("snap.show"), [path] { Files::ShowInExplorer(path); }, 6);
+    }
     std::vector<MenuItem> PictureMenu() {
         std::vector<MenuItem> v;
         MenuItem asp{ T("pic.aspect"), L"", Glyph::Aspect };
@@ -574,6 +615,7 @@ struct Lummy : AppBase {
             for (int i = 0; i < n && i < 60; ++i) m.sub.push_back({ TF("chapter", { std::to_wstring(i + 1) }), L"", 0, [this, i] { engine.SetChapter(i); }, i == cur });
             v.push_back(m);
         }
+        v.push_back({ T("snap"), L"C", Glyph::Picture, [this] { Snap(); } });
         v.push_back(MenuItem::Sep());
         v.push_back({ T("info"), L"I", Glyph::Info, [this] { ToggleInspector(); }, inspect });
         v.push_back({ T("location"), L"", Glyph::Folder, [this] { Files::ShowInExplorer(current); } });
@@ -1020,6 +1062,7 @@ struct Lummy : AppBase {
         case 'G': Delay(Engine::Kind::Subtitle, -50); break;
         case 'H': Delay(Engine::Kind::Subtitle, 50); break;
         case 'E': engine.NextFrame(); break;
+        case 'C': Snap(); break;
         case 'Z': SetPicture(aspect, !fill); break;
         case 'I': ToggleInspector(); break;
         case 'Q': panel = !panel; inspect = false; break;

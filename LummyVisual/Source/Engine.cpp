@@ -183,6 +183,7 @@ void Engine::SeekMs(int64_t ms) {
     libvlc_media_player_set_time(mp_, ms);
 }
 void Engine::NextFrame() { MP return; libvlc_media_player_next_frame(mp_); }
+bool Engine::Snapshot(const std::wstring& p) { MP return false; return libvlc_video_take_snapshot(mp_, 0, U8(p).c_str(), 0, 0) == 0; }
 void Engine::SetVolume(int v) { volume_ = std::clamp(v, 0, 100); MP return; libvlc_audio_set_volume(mp_, volume_); }
 void Engine::SetMuted(bool m) { muted_ = m; MP return; libvlc_audio_set_mute(mp_, m ? 1 : 0); }
 void Engine::SetRate(float r) { rate_ = r; MP return; libvlc_media_player_set_rate(mp_, r); }
@@ -336,9 +337,16 @@ VideoMeta ReadVideoMeta(const std::wstring& path) {
     return m;
 }
 
+static Pixels GrabFrame(const std::wstring& path, int64_t atMs, UINT size);
 Pixels VideoThumbnail(const std::wstring& path, UINT size) {
     Pixels p = ShellThumbnail(path, size);
-    if (p) return p;
+    return p ? p : GrabFrame(path, -1, size);
+}
+Pixels VideoFrameAt(const std::wstring& path, int64_t ms, UINT size) { return GrabFrame(path, std::max<int64_t>(0, ms), size); }
+
+// atMs < 0: at 15 % of the video, the usual cover of a file.
+static Pixels GrabFrame(const std::wstring& path, int64_t atMs, UINT size) {
+    Pixels p;
     std::lock_guard l(g_probeMx);
     libvlc_instance_t* vlc = Probe();
     libvlc_media_t* md = vlc ? libvlc_media_new_path(vlc, U8(path).c_str()) : nullptr;
@@ -356,7 +364,7 @@ Pixels VideoThumbnail(const std::wstring& path, UINT size) {
         double k = std::min(1.0, (double)size / std::max(vw, vh));
         g.w = std::max(2u, (UINT)(vw * k)) & ~1u; g.h = std::max(2u, (UINT)(vh * k)) & ~1u;
         g.px.resize((size_t)g.w * g.h * 4);
-        libvlc_media_add_option(md, (":start-time=" + std::to_string(len > 0 ? len * 0.15 / 1000 : 0)).c_str());
+        libvlc_media_add_option(md, (":start-time=" + std::to_string(atMs >= 0 ? atMs / 1000.0 : len > 0 ? len * 0.15 / 1000 : 0)).c_str());
         libvlc_media_player_t* mp = libvlc_media_player_new_from_media(md);
         libvlc_video_set_callbacks(mp,
             [](void* o, void** planes) -> void* { auto* q = (Grab*)o; q->mx.lock(); planes[0] = q->px.data(); return nullptr; },

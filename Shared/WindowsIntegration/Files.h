@@ -9,6 +9,7 @@ namespace Files {
     std::wstring PickFolder(const std::wstring& title);
     std::wstring PickSave(const Filter& f, const std::wstring& name, const std::wstring& ext);
     void ShowInExplorer(const std::wstring& path);
+    std::wstring PicturesFolder(const std::wstring& sub);   // created if needed; empty if it cannot be
     std::wstring SpecOf(const std::vector<std::wstring>& exts);   // {"mp4","mkv"} -> "*.mp4;*.mkv"
     // Files of a folder accepted by `ok`, in Explorer's natural order.
     std::vector<std::wstring> Siblings(const std::wstring& path, bool (*ok)(const std::wstring& ext));
