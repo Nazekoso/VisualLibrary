@@ -85,3 +85,4 @@ Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin 
 - Sonata: mini reproductor con portada, controles y tiempo; la canción recuperada al abrir muestra su letra o el aviso de que no tiene.
 - Framed: arrastrar la foto pasa a la siguiente; Supr pide confirmación y la mueve a la papelera (probado con copias).
 - Las tres: menú lateral que se desliza, onda al pulsar, tema claro en ventana pequeña.
+- Desde GitHub, en la carpeta de pruebas de la 0.4.0: «Actualizar todo» dejó las tres en 0.5.0 y Visual Library se actualizó a sí misma a la 0.5.0. La 0.4.0 anuncia la 0.5.0 sin la palabra beta, como se esperaba (lee la marca de GitHub, no la etiqueta).
