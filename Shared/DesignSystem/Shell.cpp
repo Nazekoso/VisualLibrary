@@ -561,6 +561,18 @@ int Shell::Run(HINSTANCE inst, int show, AppBase* a) {
     Settings::Load();
     I18n::Load(Settings::Get(L"language", L"auto"));
     SetCurrentProcessExplicitAppUserModelID((std::wstring(L"VisualLibrary.") + kApp.id).c_str());
+    // "Open with": Visual Library asks for it right after installing; a copy installed before this existed does it when it opens.
+    // A test profile (--data-dir) or a copy that runs without installing leaves Windows alone.
+    {
+        bool reg = std::find(flags.begin(), flags.end(), L"--register") != flags.end();
+        std::wstring self(32768, 0); self.resize(GetModuleFileNameW(nullptr, self.data(), 32768));
+        if (reg || (dataDir.empty() && FileExists(ExeDir() + L"\\install.txt") && Assoc::NeedsRegister(self))) {
+            Assoc::Types t = app->FileTypes();
+            bool ok = t.exts.empty() || Assoc::Register(self, t);
+            if (!ok) Log("windows", "file types not registered", (long)GetLastError());
+            if (reg) return ok ? 0 : 1;
+        }
+    }
 
     // A different data folder is a different instance.
     std::wstring cls = std::wstring(kApp.id) + L"Wnd" + (dataDir.empty() ? L"" : std::to_wstring(MakeId(ToLower(dataDir)) & 0xFFFFFF));

@@ -258,6 +258,10 @@ struct Sonata : AppBase {
         MediaKeys::Update(s);
     }
 
+    Assoc::Types FileTypes() override {
+        std::vector<std::wstring> e = AudioExts(); e.insert(e.end(), { L"m3u", L"m3u8", L"pls" });
+        return { T("assoc.kind"), T("assoc.desc"), e, { { L"enqueue", T("assoc.enqueue"), L"--enqueue" } }, L"audio", { { L"play", T("assoc.folder"), L"" } } };
+    }
     void Open(const std::vector<std::wstring>& v, bool enqueue) override {
         std::vector<Track*> t;
         std::vector<std::wstring> dirs;

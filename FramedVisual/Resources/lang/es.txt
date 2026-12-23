@@ -202,3 +202,6 @@ crop.own = La de la foto
 crop.square = Cuadrado
 edit.looks.prev = Filtros anteriores
 edit.looks.next = Más filtros
+assoc.kind = Imagen
+assoc.desc = Visor y editor de imágenes de la suite Visual Library.
+assoc.folder = Ver con Framed Visual

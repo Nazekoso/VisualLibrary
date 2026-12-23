@@ -160,3 +160,7 @@ folder.none = There is no music in this folder.
 playlist.addfiles = Add songs
 playlist.addfolder = Add a folder
 nav.app = Application
+assoc.kind = Audio
+assoc.desc = Music player of the Visual Library suite.
+assoc.folder = Play with Sonata Visual
+assoc.enqueue = Add to Sonata's queue

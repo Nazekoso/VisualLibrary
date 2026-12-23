@@ -140,6 +140,9 @@ struct Framed : AppBase {
         for (size_t i = 0; i < files.size(); ++i) if (_wcsicmp(files[i].c_str(), path.c_str()) == 0) index = (int)i;
     }
 
+    Assoc::Types FileTypes() override {
+        return { T("assoc.kind"), T("assoc.desc"), PictureExts(), {}, L"image", { { L"view", T("assoc.folder"), L"" } } };
+    }
     void Open(const std::vector<std::wstring>& v, bool) override {
         if (editor.on && (editor.Changed() || editor.Saving())) { shell.Toast(T("edit.busy"), Glyph::Edit); return; }
         editor.Close();

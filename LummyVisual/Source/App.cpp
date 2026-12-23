@@ -123,6 +123,9 @@ struct Lummy : AppBase {
     bool Playing() const { auto s = engine.State(); return view == View::Player && (s == PlayState::Playing || s == PlayState::Opening) && !playerError; }
     int64_t Time() const { return seekHold >= 0 && shell.ui.time < seekHoldUntil ? seekHold : engine.TimeMs(); }
 
+    Assoc::Types FileTypes() override {
+        return { T("assoc.kind"), T("assoc.desc"), VideoExts(), {}, L"video", { { L"play", T("assoc.folder"), L"" } } };
+    }
     void Open(const std::vector<std::wstring>& v, bool enqueue) override {
         std::vector<QueueItem> items;
         std::wstring sub, offer;              // offer: a whole folder that could join the library

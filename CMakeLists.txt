@@ -17,7 +17,7 @@ add_library(shared STATIC
   Shared/CommonInfrastructure/Common.cpp Shared/CommonInfrastructure/Settings.cpp Shared/CommonInfrastructure/Log.cpp Shared/CommonInfrastructure/Queue.cpp Shared/CommonInfrastructure/Collections.cpp
   Shared/Localization/I18n.cpp
   Shared/DesignSystem/Gfx.cpp Shared/DesignSystem/Ui.cpp Shared/DesignSystem/Access.cpp Shared/DesignSystem/Shell.cpp Shared/DesignSystem/Widgets.cpp
-  Shared/WindowsIntegration/Files.cpp Shared/WindowsIntegration/Media.cpp)
+  Shared/WindowsIntegration/Files.cpp Shared/WindowsIntegration/Media.cpp Shared/WindowsIntegration/Assoc.cpp)
 target_compile_definitions(shared PUBLIC UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_compile_options(shared PRIVATE ${VL_OPTS})
 target_link_libraries(shared PUBLIC d3d11 dxgi dxguid d2d1 dwrite dcomp dwmapi windowscodecs shell32 ole32 oleaut32 user32 gdi32 advapi32

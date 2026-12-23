@@ -140,3 +140,6 @@ seen.mark = Mark as watched
 seen.unmark = Mark as unwatched
 seen.none = Videos you finish will appear here.
 unseen.none = There is nothing left to watch.
+assoc.kind = Video
+assoc.desc = Video player of the Visual Library suite.
+assoc.folder = Play with Lummy Visual

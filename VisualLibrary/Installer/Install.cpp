@@ -1,6 +1,7 @@
 #include "Core.h"
 #include "../../Shared/CommonInfrastructure/Settings.h"
 #include "../../Shared/CommonInfrastructure/Log.h"
+#include "../../Shared/WindowsIntegration/Assoc.h"
 #include <fdi.h>
 #include <fcntl.h>
 #include <io.h>
@@ -296,6 +297,14 @@ Result Install(const Env& env, const std::wstring& source, const Release& r, con
         if (!Shortcut(env.startMenu + L"\\" + a->name + L".lnk", exe, r.id)) Log("install", "start menu shortcut failed");
         if (o.desktop && !Shortcut(env.desktop + L"\\" + a->name + L".lnk", exe, r.id)) Log("install", "desktop shortcut failed");
     }
+    // The app tells Windows which files it opens ("Open with"), in its own language. If it cannot, it does so when it first opens.
+    if (env.real) {
+        std::wstring exe = dir + L"\\" + r.exe, cmd = L"\"" + exe + L"\" --register";
+        STARTUPINFOW si{ sizeof(si) }; PROCESS_INFORMATION pi{};
+        if (CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &si, &pi)) {
+            WaitForSingleObject(pi.hProcess, 15000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+        } else Log("install", "could not register the file types", (long)GetLastError());
+    }
     if (had && !o.keepOld) Wipe(old);
     DeleteFileW(part.c_str());
     p(Phase::Done, 1, 1);
@@ -385,7 +394,7 @@ Result Uninstall(const Env& env, const std::wstring& id, const std::wstring& dir
     if (FileNameOf(ParentOf(dir)) == L"Visual Library") RemoveDirectoryW(ParentOf(dir).c_str());    // only if it is empty
     RemoveShortcut(env.startMenu + L"\\" + a->name + L".lnk", dir); RemoveShortcut(env.desktop + L"\\" + a->name + L".lnk", dir);
     DeleteFileW(PlaceFile(env, id).c_str()); RemoveDirectoryW(ParentOf(PlaceFile(env, id)).c_str());
-    if (env.real) RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(kArp) + id).c_str());
+    if (env.real) { RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(kArp) + id).c_str()); Assoc::Unregister(id, dir); }
     std::wstring ud = UserDataDir(env, id);
     if (userData && IsDirectory(ud)) {
         if (!env.real) Wipe(ud);

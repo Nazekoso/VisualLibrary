@@ -4,6 +4,7 @@
 #include "../Localization/I18n.h"
 #include "../CommonInfrastructure/Settings.h"
 #include "../CommonInfrastructure/Log.h"
+#include "../WindowsIntegration/Assoc.h"
 
 constexpr float kCap = 40.f;   // caption band height (DIPs)
 
@@ -28,6 +29,7 @@ struct AppBase {
     virtual bool DarkCaption() { return false; }         // white caption glyphs over a picture
     virtual bool OwnBackground() { return false; }       // Draw paints every pixel itself
     virtual void LanguageChanged() {}
+    virtual Assoc::Types FileTypes() { return {}; }      // what Windows offers to open with it, once installed
 };
 
 struct MenuItem {
