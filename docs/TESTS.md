@@ -75,3 +75,4 @@ Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin 
 - Lummy: vista previa en la barra de tiempo, miniaturas que se mueven al pasar el puntero y captura de fotograma en Imágenes.
 - Framed: flechas a los lados, botón Editar, tres archivos abiertos por separado que llegan juntos («1 de 3»).
 - Las tres: hoja de atajos con F1 y con ?, cuadrículas que entran escalonadas.
+- Desde GitHub, en la carpeta de pruebas de la 0.3.1: «Actualizar todo» dejó las tres en 0.4.0 y Visual Library se actualizó a sí misma y se volvió a abrir.
