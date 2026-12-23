@@ -159,6 +159,8 @@ private:
     float valueNew_ = 0;
     std::wstring textNew_;
     std::unordered_map<Id, float> anims_;
+    std::unordered_map<Id, double> ripples_;   // when each button was last pressed
+    float Ripple(Id id, bool start);           // 0..1 progress of the press wave, -1 when none
     bool animating_ = false;
     RectF hitClip_{ -1e6f, -1e6f, 2e6f, 2e6f };
     Id active_ = 0, focus_ = 0;

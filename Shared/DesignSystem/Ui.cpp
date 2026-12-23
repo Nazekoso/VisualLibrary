@@ -132,6 +132,16 @@ bool Ui::Area(Id id, const RectF& r, const std::wstring& name, float* h, bool* c
     return clicked;
 }
 
+float Ui::Ripple(Id id, bool start) {
+    if (start && motion > 0) ripples_[id] = time;
+    auto it = ripples_.find(id);
+    if (it == ripples_.end()) return -1;
+    float t = (float)((time - it->second) / 0.45);
+    if (t >= 1) { ripples_.erase(it); return -1; }
+    KeepAnimating();
+    return t;
+}
+
 bool Ui::IconButton(Id id, const RectF& r, wchar_t icon, D2D1_COLOR_F color, bool enabled, const std::wstring& tip, float size, bool on) {
     bool hov = enabled && Hover(r);
     if (hov) wantHand = true;
@@ -144,6 +154,7 @@ bool Ui::IconButton(Id id, const RectF& r, wchar_t icon, D2D1_COLOR_F color, boo
     float p = Anim(id + 1, (active_ == id && mouseDown && hov) ? 1.f : 0.f, 28.f);
     float a = Anim(id + 2, on ? 1.f : 0.f, 16.f), rad = std::min(std::min(r.w, r.h) / 2, 9.f);
     g.FillRound(r, rad, WithAlpha(color, 0.12f * h));
+    if (float t = Ripple(id + 3, clicked); t >= 0) { float e = 1 - (1 - t) * (1 - t); g.FillRound(r.inset(-5 * e), rad + 5 * e, WithAlpha(color, 0.16f * (1 - t))); }
     g.Icon(icon, r, size * (1.f - 0.10f * p), WithAlpha(LerpColor(color, pal.accentText, a), enabled ? 1.f : 0.35f));
     if (a > 0) g.FillRound({ r.x + r.w / 2 - 6 * a, r.b() - 4, 12 * a, 2.5f }, 1.2f, WithAlpha(pal.accentText, a));
     if (focused) FocusRing(r, rad);
@@ -162,8 +173,10 @@ bool Ui::RoundPrimary(Id id, float cx, float cy, float rad, wchar_t icon, const 
     if (FocusActivated(id)) clicked = true;
     float h = Anim(id, hov ? 1.f : 0.f, 18.f), p = Anim(id + 1, (active_ == id && mouseDown && hov) ? 1.f : 0.f, 28.f);
     float q = rad * (1 + 0.04f * h - 0.06f * p);
+    if (float t = Ripple(id + 3, clicked); t >= 0) { float e = 1 - (1 - t) * (1 - t); g.StrokeEllipse(cx, cy, rad + 14 * e, rad + 14 * e, WithAlpha(pal.accent, 0.55f * (1 - t)), 2.f); }
     g.FillEllipse(cx, cy, q, q, LerpColor(pal.accent, pal.onAccent, 0.08f * h));
-    g.Icon(icon, r, size, pal.onAccent);
+    float pop = Anim(id + 4, 1.f, 9.f); if (Peek(id + 5) != (float)icon) { AnimSet(id + 5, (float)icon); AnimSet(id + 4, 0.6f); pop = 0.6f; }   // the new icon grows into place
+    g.Icon(icon, r, size * (0.75f + 0.25f * pop), WithAlpha(pal.onAccent, 0.4f + 0.6f * pop));
     if (focused) FocusRing(r, rad);
     if (!tip.empty() && (hov || focused)) tips_.push_back({ id ^ 0x55, r, tip });
     return clicked;
