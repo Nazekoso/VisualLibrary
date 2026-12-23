@@ -1,6 +1,6 @@
 # Continuidad
 
-Para retomar el proyecto en otro momento, otro ordenador u otra sesión. Actualizado el 23 de diciembre de 2026.
+Para retomar el proyecto en otro momento, otro ordenador u otra sesión. Actualizado el 23 de diciembre de 2026 (0.5.0).
 
 ## Hecho
 

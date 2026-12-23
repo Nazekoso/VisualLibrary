@@ -1,8 +1,8 @@
 {
   "library": {
     "notes": {
-      "es": "Las tres aplicaciones aparecen en «Abrir con» de Windows tras instalarlas, y descripciones al día.",
-      "en": "All three apps appear in Windows «Open with» once installed, and refreshed descriptions."
+      "es": "Las tarjetas entran una tras otra y los avisos ya no tapan sus botones. «Abrir con» comprobado también con música e imágenes.",
+      "en": "The cards rise one after another and notices no longer cover their buttons. «Open with» checked with music and pictures too."
     }
   },
   "apps": [
@@ -10,8 +10,8 @@
       "id": "LummyVisual",
       "name": "Lummy Visual",
       "notes": {
-        "es": "Vista previa del fotograma al pasar por la barra de tiempo, miniaturas que se mueven al dejar el puntero y captura de fotogramas (C). Windows ya las ofrece en «Abrir con» y en Aplicaciones predeterminadas. Nueva hoja de atajos de teclado (F1 o ?), cuadrículas animadas y varios archivos abiertos a la vez llegan juntos.",
-        "en": "Frame preview while hovering the seek bar, thumbnails that move when you hover them, and frame capture (C). Windows now offers them in «Open with» and Default apps. New keyboard shortcuts sheet (F1 or ?), animated grids, and several files opened at once arrive together."
+        "es": "Repetición A-B (B), capítulos marcados en la barra de tiempo, ajustes de brillo, contraste, saturación y gamma, y una ventana pequeña que se queda encima de todo (T). Además, en las tres: el menú lateral se desliza a la sección elegida, los botones responden con una onda al pulsarlos y lo que abres desde el Explorador aparece en Recientes de Windows.",
+        "en": "A-B repeat (B), chapters marked on the seek bar, brightness, contrast, saturation and gamma adjustments, and a small window that stays on top (T). Also in all three: the side menu glides to the chosen section, buttons answer with a ripple, and what you open from Explorer shows up in Windows' Recent list."
       },
       "licences": {
         "LibVLC - LGPL 2.1": "third_party/taglib/COPYING.LGPL"
@@ -21,8 +21,8 @@
       "id": "SonataVisual",
       "name": "Sonata Visual",
       "notes": {
-        "es": "Letras sincronizadas (.lrc o etiquetas), página de inicio, sigue con música parecida al acabar la cola, temporizador para dormir y portada que late con la música. Windows ya las ofrece en «Abrir con» y en Aplicaciones predeterminadas. Nueva hoja de atajos de teclado (F1 o ?), cuadrículas animadas y varios archivos abiertos a la vez llegan juntos.",
-        "en": "Synced lyrics (.lrc or tags), a home page, keeps playing similar music when the queue ends, a sleep timer and a cover that pulses with the music. Windows now offers them in «Open with» and Default apps. New keyboard shortcuts sheet (F1 or ?), animated grids, and several files opened at once arrive together."
+        "es": "Mini reproductor encima de las demás ventanas (T). La canción recuperada al abrir ya trae su letra. Además, en las tres: el menú lateral se desliza a la sección elegida, los botones responden con una onda al pulsarlos y lo que abres desde el Explorador aparece en Recientes de Windows.",
+        "en": "A mini player above other windows (T). The song restored at start now brings its lyrics. Also in all three: the side menu glides to the chosen section, buttons answer with a ripple, and what you open from Explorer shows up in Windows' Recent list."
       },
       "licences": {
         "miniaudio": "third_party/miniaudio/LICENSE",
@@ -38,8 +38,8 @@
       "id": "FramedVisual",
       "name": "Framed Visual",
       "notes": {
-        "es": "Flechas a los lados para pasar de foto y botón Editar visible. Windows ya las ofrece en «Abrir con» y en Aplicaciones predeterminadas. Nueva hoja de atajos de teclado (F1 o ?), cuadrículas animadas y varios archivos abiertos a la vez llegan juntos.",
-        "en": "Side arrows to move between photos and a visible Edit button. Windows now offers them in «Open with» and Default apps. New keyboard shortcuts sheet (F1 or ?), animated grids, and several files opened at once arrive together."
+        "es": "Pasa de foto arrastrándola hacia un lado, como en el móvil. Mover a la papelera (Supr) y abrir con otra aplicación. Además, en las tres: el menú lateral se desliza a la sección elegida, los botones responden con una onda al pulsarlos y lo que abres desde el Explorador aparece en Recientes de Windows.",
+        "en": "Move between photos by dragging them aside, like on a phone. Move to the Recycle Bin (Del) and open with another app. Also in all three: the side menu glides to the chosen section, buttons answer with a ripple, and what you open from Explorer shows up in Windows' Recent list."
       },
       "licences": {
         "libjxl": "third_party/libjxl/LICENSE",

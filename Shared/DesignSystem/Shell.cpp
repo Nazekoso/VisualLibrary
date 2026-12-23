@@ -507,7 +507,7 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
         }
         // Several files chosen in Explorer arrive one program at a time: what comes within a moment joins the previous ones.
         if (!enqueue && !v.empty()) {
-            if (GetTickCount64() - g_openAt < 2500) { g_opened.insert(g_opened.end(), v.begin(), v.end()); v = g_opened; } else g_opened = v;
+            if (GetTickCount64() - g_openAt < 900) { g_opened.insert(g_opened.end(), v.begin(), v.end()); v = g_opened; } else g_opened = v;
             g_openAt = GetTickCount64();
         }
         Host::Post([this, v, enqueue] { if (!v.empty()) { app->Open(v, enqueue); Assoc::AddRecent(v); } });

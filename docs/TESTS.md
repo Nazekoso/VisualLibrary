@@ -76,3 +76,12 @@ Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin 
 - Framed: flechas a los lados, botón Editar, tres archivos abiertos por separado que llegan juntos («1 de 3»).
 - Las tres: hoja de atajos con F1 y con ?, cuadrículas que entran escalonadas.
 - Desde GitHub, en la carpeta de pruebas de la 0.3.1: «Actualizar todo» dejó las tres en 0.4.0 y Visual Library se actualizó a sí misma y se volvió a abrir.
+
+## 0.5.0
+
+- «Abrir con» con copias instaladas de Sonata y Framed: Windows las ofreció para .mp3, .flac, .m3u, .jpg, .png y .heic, con «Añadir a la cola» y las carpetas. Después se quitó todo.
+- Recientes: una foto abierta con la copia registrada apareció en la carpeta Recientes de Windows.
+- Lummy: repetición A-B dibujada en la barra, capítulos de un MKV de prueba con su nombre en la vista previa, ventana pequeña encima con sus controles.
+- Sonata: mini reproductor con portada, controles y tiempo; la canción recuperada al abrir muestra su letra o el aviso de que no tiene.
+- Framed: arrastrar la foto pasa a la siguiente; Supr pide confirmación y la mueve a la papelera (probado con copias).
+- Las tres: menú lateral que se desliza, onda al pulsar, tema claro en ventana pequeña.
