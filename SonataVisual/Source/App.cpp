@@ -715,6 +715,17 @@ struct Sonata : AppBase {
         return view.empty() ? y : TrackTable(view, x, y, W, clip, false);
     }
 
+    // Three little bars that dance while the song plays; a pause sign when it is paused.
+    void PlayingMark(const RectF& r, D2D1_COLOR_F c) {
+        Ui& ui = shell.ui; Gfx& g = shell.gfx;
+        if (audio.State() != PlayState::Playing) { g.Icon(Glyph::Pause, r, 13, c); return; }
+        float cx = r.x + r.w / 2, base = r.y + r.h / 2 + 7;
+        for (int i = 0; i < 3; ++i) {
+            float h = ui.motion ? 4 + 10 * (0.5f + 0.5f * std::sin((float)ui.time * (5.3f + 1.7f * i) + i * 1.9f)) : 6.f + 3 * i;
+            g.FillRound({ cx - 7 + i * 5.f, base - h, 3.5f, h }, 1.5f, c);
+        }
+        if (ui.motion) ui.KeepAnimating();
+    }
     float TrackTable(const std::vector<Track*>& v, float x, float y, float W, const RectF& clip, bool album) {
         Ui& ui = shell.ui; Gfx& g = shell.gfx;
         const float rh = album ? 46.f : 54.f;
@@ -753,8 +764,8 @@ struct Sonata : AppBase {
             if (ctx) { if (!s) { sel = { t }; anchor = t; } std::vector<Track*> pick; for (Track* k : v) if (sel.count(k)) pick.push_back(k); shell.Menu(ui.mx, ui.my, TrackMenu(pick, i), 230); }
             g.FillRound(q, 8, s ? WithAlpha(ui.pal.accent, 0.20f) : WithAlpha(ui.pal.text, 0.055f * h));
             const auto main = isCur ? ui.pal.accentText : ui.pal.text;
-            if (album) { if (h < 0.5f || !overLead) { if (isCur) g.Icon(audio.State() == PlayState::Playing ? Glyph::Volume2 : Glyph::Pause, lr, 13, main); else g.Text(t->no ? std::to_wstring(t->no) : L"·", lr, 13, ui.pal.textFaint, DWRITE_FONT_WEIGHT_NORMAL, Align::Center); } }
-            else { RectF c{ x + 8, q.y + 6, q.h - 12, q.h - 12 }; Cover(c, CoverKey(t), 6); if (isCur) { g.FillRound(c, 6, Rgba(0x000000, 0.5f)); g.Icon(audio.State() == PlayState::Playing ? Glyph::Volume2 : Glyph::Pause, c, 15, Rgba(0xFFFFFF)); } }
+            if (album) { if (h < 0.5f || !overLead) { if (isCur) PlayingMark(lr, main); else g.Text(t->no ? std::to_wstring(t->no) : L"·", lr, 13, ui.pal.textFaint, DWRITE_FONT_WEIGHT_NORMAL, Align::Center); } }
+            else { RectF c{ x + 8, q.y + 6, q.h - 12, q.h - 12 }; Cover(c, CoverKey(t), 6); if (isCur) { g.FillRound(c, 6, Rgba(0x000000, 0.5f)); PlayingMark(c, Rgba(0xFFFFFF)); } }
             if (overLead) { ui.wantHand = true; RectF c = album ? lr : RectF{ x + 8, q.y + 6, q.h - 12, q.h - 12 }; if (!album) g.FillRound(c, 6, Rgba(0x000000, 0.45f)); g.Icon(Glyph::Play, c, 14, album ? ui.pal.accentText : Rgba(0xFFFFFF)); }
             float tx = x + lead + 4;
             if (album && t->artist == t->AlbumArtist()) g.Text(t->Title(), { tx, q.y, tw - 8, q.h }, 13.5f, main, isCur ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
