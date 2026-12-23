@@ -1,13 +1,13 @@
 home.sub = Choose what to install. Each app works on its own.
 lummy.line = Video
 lummy.about = A video player that leaves all the room to the picture. The controls float over it and hide by themselves.
-lummy.main = Subtitles, audio tracks, video library and resume where you left off.
+lummy.main = Preview while scrubbing, subtitles, video library and resume where you left off.
 sonata.line = Music
 sonata.about = Your music, sorted by album and artist, with the cover in the leading role.
-sonata.main = Gapless playback, playlists, equaliser and tag editing.
+sonata.main = Lyrics that follow the music, gapless playback, equaliser and sleep timer.
 framed.line = Pictures
 framed.about = A quick, calm photo viewer where all you see is the photo.
-framed.main = Smooth zoom, slideshow and modern formats such as AVIF and JPEG XL.
+framed.main = Smooth zoom, simple editor, slideshow and modern formats such as AVIF and JPEG XL.
 version = Version {0}
 download.size = Download {0}
 select = Select
