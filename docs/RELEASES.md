@@ -124,3 +124,5 @@ Hace de GitHub en el propio ordenador. En el `settings.ini` de la aplicación po
 | check release | Al publicar | Descarga la publicación y comprueba firma, tamaño y SHA-256 |
 
 Usan los equipos estándar de GitHub, gratuitos en repositorios públicos.
+
+- La publicación del instalador (Visual Library) no se marca como «pre-release» para que GitHub la muestre en la portada. Sigue siendo beta: las aplicaciones lo saben por el final `-beta` de la etiqueta.

@@ -102,6 +102,8 @@ Result LoadReleases(const std::wstring& source, const std::string& pub, bool bet
     try {
         for (auto v : JsonArray::Parse(winrt::hstring(Utf8ToWide(json)))) {
             JsonObject o = v.GetObject(); std::wstring tag(o.GetNamedString(L"tag_name")); bool pre = o.GetNamedBoolean(L"prerelease");
+            // The installer's beta is shown as GitHub's latest release, so the tag decides too.
+            pre = pre || tag.ends_with(L"-beta") || tag.ends_with(L"-alpha");
             if (o.GetNamedBoolean(L"draft", false) || (pre && !beta) || !PlainName(tag)) continue;
             for (auto& b : best) {
                 std::wstring head = ToLower(b.id) + L"-v";                       // tags: <product>-v<version>[-beta]

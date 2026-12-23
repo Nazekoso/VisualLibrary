@@ -26,7 +26,8 @@ foreach ($d in $dirs) {
            else { "Se instala y se actualiza con Visual Library o desde la propia aplicación. / Installed and updated by Visual Library or by the app itself." }
     $notes = "$env:TEMP\vl-notes.md"
     [IO.File]::WriteAllText($notes, "$($a.notes.es)`n`n$($a.notes.en)`n`n$how`n`nSHA-256 ``$($a.package)``: ``$($a.sha256)```n")
-    $kind = if ($beta) { '--prerelease' } else { '--latest=false' }
+    # GitHub's front page only shows a release that is not a pre-release: the installer's goes there, still named and tagged beta (the apps read the tag).
+    $kind = if ($a.id -eq 'VisualLibrary') { '--latest' } elseif ($beta) { '--prerelease' } else { '--latest=false' }
     & $gh release create $d.Name --repo $repo --target $head --title "$name $($a.version)$(if ($beta) { ' ' + $matches[0].TrimStart('-') })" --notes-file $notes $kind (Get-ChildItem $d.FullName -File).FullName
     if ($LASTEXITCODE) { throw "gh could not publish $($d.Name)" }
     Remove-Item $notes
