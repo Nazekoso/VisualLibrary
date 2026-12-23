@@ -358,6 +358,7 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEWHEEL: ui.wheel += GET_WHEEL_DELTA_WPARAM(wp) / (float)WHEEL_DELTA; MarkInput(); return 0;
     case WM_CHAR:
         if (ui.TextFocused() && wp >= 32 && wp != 127) { ui.chars.push_back((wchar_t)wp); needFrame = true; }
+        else if (wp == L'?' && !dlgOpen_ && kApp.minW) ShowShortcuts();
         return 0;
     case WM_SYSKEYDOWN:
         if (wp == VK_RETURN || wp == VK_LEFT || wp == VK_RIGHT || wp == VK_UP || wp == VK_DOWN) { app->Key((UINT)wp, false, false, true); MarkInput(); return 0; }
@@ -416,6 +417,7 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
             Frame();
             return 0;
         }
+        if (wp == VK_F1 && kApp.minW) { if (!dlgOpen_) ShowShortcuts(); return 0; }
         app->Key((UINT)wp, ctrl, shift, false);
         return 0;
     }
@@ -669,4 +671,32 @@ int Shell::Run(HINSTANCE inst, int show, AppBase* a) {
     }
     if (mutex) CloseHandle(mutex);
     return (int)m.wParam;
+}
+
+void Shell::ShowShortcuts() {
+    auto keys = app->Shortcuts();
+    if (keys.empty()) return;
+    keys.push_back({ L"F1  ?", "keys.this" });
+    float rowH = 30, h = (float)((keys.size() + 1) / 2) * rowH;
+    DialogSpec d{ T("keys.title"), L"", { { T("close"), BtnStyle::Primary, nullptr } } };
+    d.width = 720; d.contentH = h;
+    d.content = [this, keys, rowH](const RectF& r) {
+        size_t half = (keys.size() + 1) / 2;
+        for (size_t i = 0; i < keys.size(); ++i) {
+            float x = r.x + (i < half ? 0 : r.w / 2 + 10), y = r.y + (i % half) * rowH, w = r.w / 2 - 10;
+            // Each key in its own small cap, as printed on the keyboard.
+            float kx = x; const std::wstring& k = keys[i].first; size_t p = 0;
+            while (p < k.size()) {
+                size_t e = k.find(L"  ", p); if (e == std::wstring::npos) e = k.size();
+                std::wstring cap = k.substr(p, e - p);
+                float cw = std::max(26.f, gfx.MeasureText(cap, 12.f, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 14);
+                RectF c{ kx, y + 3, cw, rowH - 8 };
+                gfx.FillRound(c, 6, ui.pal.surfaceHi); gfx.StrokeRound(c, 6, ui.pal.stroke);
+                gfx.Text(cap, c, 12.f, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Center);
+                kx += cw + 5; p = e + 2;
+            }
+            gfx.Text(T(keys[i].second), { std::max(x + 120, kx + 8), y, w - std::max(120.f, kx - x + 8), rowH - 2 }, 13.f, ui.pal.textDim);
+        }
+    };
+    Dialog(d);
 }

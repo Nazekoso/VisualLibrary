@@ -558,6 +558,26 @@ struct Framed : AppBase {
         Ui& ui = shell.ui; Gfx& g = shell.gfx;
         bool strip = Settings::GetBool(L"strip", true) && files.size() > 1 && !slideshow;
         float y = st.b() - 16;
+        // Previous and next on the sides, where the hand already is, as in a photo album.
+        if (files.size() > 1 && !slideshow) for (int d : { -1, 1 }) {
+            RectF zone{ d < 0 ? st.x : st.r() - 110, st.y + st.h * 0.2f, 110, st.h * 0.6f - 120 };
+            bool inZone = ui.Hover(zone);
+            float a = ui.Anim(MakeId("edge", d + 1), inZone ? 1.f : 0.f, 12.f) * c;
+            if (a < 0.01f) continue;
+            float cx = d < 0 ? zone.x + 44 : zone.r() - 44, cy = zone.y + zone.h / 2;
+            RectF b{ cx - 24, cy - 24, 48, 48 };
+            float h = 0;
+            if (ui.Area(MakeId("edge-b", d + 1), b, T(d < 0 ? "prev" : "next"), &h)) Step(d);
+            if (ui.Hover(b)) ui.wantHand = true;
+            if (inZone) overChrome = true;
+            g.SetOpacity(a);
+            float grow = 1 + 0.08f * h, nudge = 3 * h * d;
+            RectF bb{ cx - 24 * grow + nudge, cy - 24 * grow, 48 * grow, 48 * grow };
+            g.SoftShadow(bb, 24 * grow, WithAlpha(ui.pal.shadow, 0.5f), 12);
+            g.Glass(bb, 24 * grow, WithAlpha(ui.pal.popup, 0.55f), ui.pal.popup);
+            g.StrokeRound(bb, 24 * grow, ui.pal.stroke);
+            g.Icon(d < 0 ? Glyph::ChevronLeft : Glyph::ChevronRight, bb, 17, ui.pal.text);
+        }
         g.SetOpacity(c);
         if (strip) {
             RectF r{ st.x + 16, y - 72 + 10 * (1 - c), st.w - 32, 72 };
@@ -568,8 +588,9 @@ struct Framed : AppBase {
         struct B { const char* id; wchar_t icon; const char* tip; const wchar_t* key; int gap; };
         float bw = 38, H = 48;
         bool many = files.size() > 1, pages = cur.pic && cur.pic->pages > 1, anim = cur.pic && cur.pic->frames.size() > 1;
-        int n = 9 + (many ? 2 : 0) + (anim ? 1 : 0);
-        float W = n * bw + 62 + 3 * 13 + 16 + (pages ? 110 : 0);
+        int n = 8 + (many ? 2 : 0) + (anim ? 1 : 0);
+        float editW = g.MeasureText(T("edit"), 13.f, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 50;
+        float W = n * bw + editW + 8 + 62 + 3 * 13 + 16 + (pages ? 110 : 0);
         RectF r{ st.x + (st.w - W) / 2, y - H + 10 * (1 - c), W, H };
         if (W > st.w - 8) r.x = st.x + 4;
         g.SoftShadow(r, 24, WithAlpha(ui.pal.shadow, 0.6f), 16);
@@ -608,11 +629,14 @@ struct Framed : AppBase {
         sep();
         bool isFav = gallery.colls.Has(Collections::kFav, wanted);
         if (btn("fav", isFav ? Glyph::HeartFill : Glyph::Heart, T(isFav ? "fav.remove" : "fav.add") + L"  (B)")) ToggleFav(wanted);
-        if (btn("edit", Glyph::Edit, T("edit") + L"  (Ctrl+E)", ok)) { Edit(); return; }
         if (btn("rotate", Glyph::Rotate, T("rotate") + L"  (R)", ok)) Rotate(1);
         if (anim && btn("play", playing ? Glyph::Pause : Glyph::Play, T(playing ? "anim.pause" : "anim.play"))) { playing = !playing; frameAt = ui.time; }
         if (btn("slide", Glyph::Slideshow, T("slideshow") + L"  (S)", many, slideshow)) ToggleSlideshow();
         if (btn("info", Glyph::Info, T("info") + L"  (I)", true, info)) ToggleInfo();
+        // Editing is what people look for first: a labelled button, not one more icon.
+        if (ui.Button(MakeId("edit"), { x + 4, by + 3, editW, H - 16 }, T("edit"), BtnStyle::Primary, ok, Glyph::Edit)) { Edit(); return; }
+        if (ui.Hover({ x + 4, by + 3, editW, H - 16 })) ui.ShowTip(MakeId("edit-tip"), { x + 4, by + 3, editW, H - 16 }, L"Ctrl+E");
+        x += editW + 8;
         sep();
         if (btn("full", shell.fullscreen ? Glyph::ExitFullScreen : Glyph::FullScreen, T(shell.fullscreen ? "fullscreen.exit" : "fullscreen") + L"  (F)")) ToggleFull();
         if (btn("more", Glyph::More, T("more"))) ContextMenu(x - bw, r.y - 6, true);
@@ -1052,6 +1076,9 @@ struct Framed : AppBase {
         shell.Toast(T(ok ? (p.Huge() ? "copy.reduced" : "copied") : "copy.failed"), ok ? Glyph::Copy : Glyph::Warning);
     }
 
+    std::vector<std::pair<std::wstring, const char*>> Shortcuts() override {
+        return { { L"←  →", "sc.nextprev" }, { L"+  −", "sc.zoom" }, { L"0", "sc.fit" }, { L"1", "sc.actual" }, { L"W  E", "sc.fitwh" }, { L"R", "sc.rotate" }, { L"H  V", "sc.flip" }, { L"B", "sc.fav" }, { L"Ctrl  E", "sc.edit" }, { L"Ctrl  C", "sc.copy" }, { L"S", "sc.slide" }, { L"I", "sc.info" }, { L"T", "sc.strip" }, { L"F", "sc.full" }, { L"Esc", "sc.back" } };
+    }
     void Key(UINT k, bool ctrl, bool shift, bool alt) override {
         if (editor.on) { if (!alt) editor.Key(k, ctrl, shift); return; }
         if (alt && k == VK_LEFT && files.empty()) k = VK_BROWSER_BACK;

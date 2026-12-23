@@ -1072,6 +1072,9 @@ struct Lummy : AppBase {
     }
     EngineOptions started_;            // options of the file on screen
 
+    std::vector<std::pair<std::wstring, const char*>> Shortcuts() override {
+        return { { T("key.space"), "sc.play" }, { L"J  L", "sc.skip" }, { L"←  →", "sc.seek5" }, { L"↑  ↓", "sc.volume" }, { L"M", "sc.mute" }, { L"F", "sc.full" }, { L"N  P", "sc.nextprev" }, { L"A", "sc.audio" }, { L"S", "sc.subs" }, { L"G  H", "sc.subdelay" }, { L"+  −", "sc.speed" }, { L"E", "sc.frame" }, { L"C", "sc.snap" }, { L"Z", "sc.fill" }, { L"I", "sc.info" }, { L"Q", "sc.queue" }, { L"Esc", "sc.back" } };
+    }
     void Key(UINT k, bool ctrl, bool shift, bool alt) override {
         if (alt) { if (k == VK_RETURN && view == View::Player) shell.ToggleFullscreen(); if (k == VK_LEFT && view == View::Home) Key(VK_BROWSER_BACK, false, false, false); return; }
         if (ctrl && k == 'O') { PickFiles(); return; }

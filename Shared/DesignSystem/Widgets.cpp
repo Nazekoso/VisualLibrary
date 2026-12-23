@@ -421,9 +421,11 @@ void AboutForm(Form& f, const std::vector<Notice>& notices) {
     Ui& ui = shell.ui;
     auto open = [](const std::wstring& p) { ShellExecuteW(nullptr, L"open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL); };
     f.Title(T("settings.about"));
-    f.Begin(1);
+    f.Begin(2);
     RectF c = f.Row(std::wstring(kApp.name) + L" " + kApp.version + (*kApp.channel ? L" " : L"") + kApp.channel, T("about.line"), 150);
     if (ui.Button(MakeId("data"), c, T("about.data"))) open(AppDataDir());
+    c = f.Row(T("keys.title"), T("keys.hint"), 150);
+    if (ui.Button(MakeId("keys"), c, T("keys.show"))) shell.ShowShortcuts();
     f.End();
     if (notices.empty()) return;
     f.Title(T("about.licences"));

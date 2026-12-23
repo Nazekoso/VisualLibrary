@@ -30,6 +30,7 @@ struct AppBase {
     virtual bool OwnBackground() { return false; }       // Draw paints every pixel itself
     virtual void LanguageChanged() {}
     virtual Assoc::Types FileTypes() { return {}; }      // what Windows offers to open with it, once installed
+    virtual std::vector<std::pair<std::wstring, const char*>> Shortcuts() { return {}; }   // keys and the text that says what they do (F1 or ?)
 };
 
 struct MenuItem {
@@ -89,6 +90,7 @@ struct Shell {
     bool MenuOpen() const { return !menu_.empty(); }
     void CloseMenu();
     void Dialog(DialogSpec d);
+    void ShowShortcuts();                                // the app's keys, the same sheet in every app
     bool DialogOpen() const { return dlgOpen_; }
     void CloseDialog() { dlgOpen_ = false; needFrame = true; }
     void Confirm(const std::wstring& title, const std::wstring& body, const std::wstring& ok, bool danger, std::function<void()> fn);

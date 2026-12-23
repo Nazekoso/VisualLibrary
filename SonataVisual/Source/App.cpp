@@ -1214,6 +1214,9 @@ struct Sonata : AppBase {
         }
         return false;
     }
+    std::vector<std::pair<std::wstring, const char*>> Shortcuts() override {
+        return { { T("key.space"), "sc.play" }, { L"←  →", "sc.seek5" }, { L"Ctrl  ←  →", "sc.nextprev" }, { L"Ctrl  ↑  ↓", "sc.volume" }, { L"M", "sc.mute" }, { L"S", "sc.shuffle" }, { L"R", "sc.repeat" }, { L"N", "sc.now" }, { L"L", "sc.lyrics" }, { L"Q", "sc.queue" }, { L"Ctrl  F", "sc.search" }, { L"Ctrl  E", "sc.eq" }, { L"Ctrl  O", "sc.open" }, { L"F5", "sc.scan" }, { L"Esc", "sc.back" } };
+    }
     void Key(UINT k, bool ctrl, bool shift, bool alt) override {
         if (alt) { if (k == VK_LEFT) Back(); return; }
         if (ctrl) switch (k) {
@@ -1236,6 +1239,7 @@ struct Sonata : AppBase {
         case 'R': CycleRepeat(); break;
         case 'Q': queueOpen = !queueOpen; break;
         case 'N': if (cur.t) nowOpen = !nowOpen; break;
+        case 'L': if (cur.t) { bool on = !(nowOpen && Settings::GetBool(L"lyrics", false)); Settings::SetBool(L"lyrics", on); nowOpen = on || nowOpen; } break;
         case VK_F5: lib.Scan(); break;
         case VK_F11: shell.ToggleFullscreen(); break;
         case VK_DELETE: if (at.page == Page::Playlist && !sel.empty() && search.empty()) RemoveFromPlaylist(-1); break;
