@@ -134,6 +134,7 @@ struct Sonata : AppBase {
     void LanguageChanged() override { UpdateMedia(); UpdateTray(); }
     void UpdateTray() { Tray::Show(shell.hwnd, cur.t ? cur.t->Title() + L" · " + cur.t->Artist() : kApp.name, Settings::GetBool(L"tray", false) || Settings::GetBool(L"notify", false)); }
     bool Message(UINT m, WPARAM w, LPARAM l, LRESULT& r) override {
+        if (m == WM_TIMER && w == kSleepTimer) { SleepTick(); r = 0; return true; }
         if (m == Tray::kMessage) {
             if (LOWORD(l) == WM_LBUTTONUP || LOWORD(l) == NIN_KEYSELECT) shell.ShowFromTray();
             if (LOWORD(l) == WM_CONTEXTMENU || LOWORD(l) == WM_RBUTTONUP) TrayMenu();
@@ -177,6 +178,7 @@ struct Sonata : AppBase {
     void PlanNext() {
         nxt = {};
         int i = restored || queue.items.empty() ? -1 : queue.Next(false);
+        if (i < 0 && !restored && !queue.items.empty() && Settings::GetBool(L"autoplay", true) && AppendSimilar()) i = queue.Next(false);
         if (i >= 0) audio.SetNext(Item(nxt, i)); else if (!restored) audio.SetNext(std::nullopt);
     }
     void PlayList(const std::vector<Track*>& v, int start, bool shuffle = false) {
@@ -186,6 +188,64 @@ struct Sonata : AppBase {
         queue.Set(q, start);
         fails = 0;
         Start(queue.current);
+    }
+    // At the end of the queue the music goes on with songs like the last ones: same artist, genre and years, not heard lately.
+    bool AppendSimilar() {
+        std::set<std::wstring> inQueue; for (auto& q : queue.items) inQueue.insert(q.src);
+        std::vector<Track*> seeds; for (int k = (int)queue.items.size() - 1; k >= 0 && seeds.size() < 5; --k) if (Track* t = lib.Get(queue.items[k].src)) seeds.push_back(t);
+        int64_t now = time(nullptr);
+        std::vector<std::pair<float, Track*>> c;
+        for (Track* t : lib.all) {
+            if (inQueue.count(t->path)) continue;
+            float s = 0;
+            for (Track* d : seeds) {
+                if (!t->Artist().empty() && t->Artist() == d->Artist()) s += 3; else if (!t->AlbumArtist().empty() && t->AlbumArtist() == d->AlbumArtist()) s += 2;
+                if (!t->genre.empty() && _wcsicmp(t->genre.c_str(), d->genre.c_str()) == 0) s += 2;
+                if (t->year && d->year && abs(t->year - d->year) <= 5) s += 1;
+            }
+            if (s <= 0) continue;
+            if (t->fav) s += 1.5f;
+            if (t->lastPlay && now - t->lastPlay < 3 * 3600) s -= 6;
+            c.push_back({ s + (float)(rand() % 100) / 40.f, t });       // a little chance, so it is not always the same
+        }
+        std::sort(c.begin(), c.end(), [](auto& a, auto& b) { return a.first > b.first; });
+        std::map<std::wstring, int> perAlbum; std::vector<QueueItem> add;
+        for (auto& [s, t] : c) { if (add.size() >= 10) break; if (++perAlbum[t->album] > 3) continue; add.push_back({ t->path, t->Title() }); }
+        if (add.empty()) return false;
+        queue.Append(add);
+        shell.Toast(T("autoplay.added"), Glyph::Sparkle);
+        return true;
+    }
+
+    // Sleep timer: the music fades out during the last seconds and stops.
+    double sleepAt = 0; bool sleepEnd = false; float sleepFade = 1;   // sleepAt: GetTickCount64 in seconds
+    static constexpr UINT_PTR kSleepTimer = 0x5150;
+    void SetSleep(int minutes, bool endOfSong) {
+        sleepAt = minutes ? GetTickCount64() / 1000.0 + minutes * 60 : 0; sleepEnd = endOfSong; sleepFade = 1; ApplyVolume();
+        if (sleepAt || sleepEnd) SetTimer(shell.hwnd, kSleepTimer, 250, nullptr); else KillTimer(shell.hwnd, kSleepTimer);
+        shell.Toast(sleepEnd ? T("sleep.song") : minutes ? TF("sleep.set", { std::to_wstring(minutes) }) : T("sleep.off"), Glyph::Clock);
+    }
+    void SleepTick() {
+        double left = sleepEnd ? (Len() - Time()) / 1000.0 : sleepAt - GetTickCount64() / 1000.0;
+        if (audio.State() != PlayState::Playing && !sleepEnd) { if (left <= 0) SetSleep(0, false); return; }
+        float f = (float)std::clamp(left / 10.0, 0.0, 1.0);    // the last ten seconds
+        if (f != sleepFade) { sleepFade = f; ApplyVolume(); }
+        if (left <= 0.3 && audio.State() == PlayState::Playing) {
+            audio.Pause(true); sleepAt = 0; sleepEnd = false; sleepFade = 1; ApplyVolume(); KillTimer(shell.hwnd, kSleepTimer);
+            shell.Toast(T("sleep.done"), Glyph::Moon); shell.needFrame = true;
+        }
+    }
+    std::vector<MenuItem> SleepMenu() {
+        bool on = sleepAt > 0 || sleepEnd;
+        std::vector<MenuItem> m{ { T("sleep.none"), L"", 0, [this] { SetSleep(0, false); }, !on } };
+        for (int x : { 15, 30, 45, 60, 90 }) m.push_back({ TF("sleep.min", { std::to_wstring(x) }), L"", 0, [this, x] { SetSleep(x, false); } });
+        m.push_back({ T("sleep.end"), L"", 0, [this] { SetSleep(0, true); }, sleepEnd });
+        return m;
+    }
+    std::wstring SleepLeft() {
+        if (sleepEnd) return T("sleep.end.short");
+        int s = (int)std::max(0.0, sleepAt - GetTickCount64() / 1000.0);
+        return std::to_wstring(s / 60) + L":" + (s % 60 < 10 ? L"0" : L"") + std::to_wstring(s % 60);
     }
     void Toggle() {
         if (queue.items.empty()) { if (!view.empty()) PlayList(view, 0); return; }
@@ -204,7 +264,7 @@ struct Sonata : AppBase {
         else { audio.Seek(ms); seekHold = ms; seekUntil = shell.ui.time + 0.35; }
         UpdateMedia(); shell.needFrame = true;
     }
-    void ApplyVolume() { audio.SetVolume(muted ? 0 : volume / 100); }
+    void ApplyVolume() { audio.SetVolume(muted ? 0 : volume / 100 * sleepFade * sleepFade); }
     void SetVolume(float v, bool osd = true) { volume = std::clamp(v, 0.f, 100.f); if (v > 0) muted = false; ApplyVolume(); Settings::SetInt(L"volume", (int)volume); Settings::SetBool(L"muted", muted); if (osd) shell.Osd(std::to_wstring((int)volume) + L" %", VolumeGlyph(), volume / 100); }
     void Mute() { muted = !muted; ApplyVolume(); Settings::SetBool(L"muted", muted); shell.needFrame = true; }
     wchar_t VolumeGlyph() const { return muted ? Glyph::Mute : volume < 1 ? Glyph::Volume0 : volume < 34 ? Glyph::Volume1 : volume < 67 ? Glyph::Volume2 : Glyph::Volume3; }
@@ -939,7 +999,10 @@ struct Sonata : AppBase {
         if (ui.IconButton(MakeId("n-queue"), { line.r() - 36, by, 36, 36 }, Glyph::Queue, fg, true, T("queue"), 16, queueOpen)) queueOpen = !queueOpen;
         if (ui.IconButton(MakeId("n-eq"), { line.r() - 76, by, 36, 36 }, Glyph::Equalizer, fg, true, T("eq"), 16, eqOn)) EqDialog();
         if (ui.IconButton(MakeId("n-lyr"), { line.r() - 116, by, 36, 36 }, Glyph::Lyrics, fg, true, T("lyrics"), 16, words)) Settings::SetBool(L"lyrics", !words);
-        Volume({ line.r() - 290, by, 160, 36 }, fg, "vol2");
+        bool sleeping = sleepAt > 0 || sleepEnd;
+        if (ui.IconButton(MakeId("n-sleep"), { line.r() - 156, by, 36, 36 }, Glyph::Moon, fg, true, sleeping ? T("sleep") + L" · " + SleepLeft() : T("sleep"), 16, sleeping)) shell.Menu(line.r() - 156, by - 4, SleepMenu(), 220, true);
+        if (sleeping) { g.Text(SleepLeft(), { line.r() - 246, by, 84, 36 }, 12.5f, Rgba(0xFFFFFF, 0.8f), DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Right); ui.KeepAnimating(); }
+        Volume({ line.r() - (sleeping ? 420.f : 330.f), by, 160, 36 }, fg, "vol2");
         g.SetOpacity(1);
         ui.EndOverlay();
     }
@@ -1054,7 +1117,7 @@ struct Sonata : AppBase {
         if (ui.Button(MakeId("f-scan"), { c.r() - 250, c.y, 102, c.h }, T("rescan"), BtnStyle::Secondary, !lib.scanning && !lib.folders.empty())) lib.Scan();
         f.End();
         f.Title(T("set.sound"));
-        f.Begin(5);
+        f.Begin(6);
         c = f.Row(T("out.device"), audio.HasDevice() ? T("out.device.d") : T("out.none"), 280, Glyph::Speaker);
         if (devices.empty()) devices = audio.Devices();
         std::wstring want = Settings::Get(L"out.device"), name = T("out.default"); for (auto& d : devices) if (d.id == want) name = d.name;
@@ -1073,6 +1136,7 @@ struct Sonata : AppBase {
         ui.g.Text(cft, { c.r() - 74, c.y, 74, c.h }, 13, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Right);
         c = f.Row(T("set.gain"), T("set.gain.d"), 270, Glyph::Volume2); int gm = Settings::GetInt(L"gain", 0);
         if (ui.Segmented(MakeId("gain"), c, { T("off"), T("gain.track"), T("gain.album") }, gm)) { Settings::SetInt(L"gain", gm); if (cur.t && !restored && audio.State() != PlayState::Stopped) Start(cur.index, Time(), audio.State() == PlayState::Paused); }
+        toggle("set.autoplay", "set.autoplay.d", L"autoplay", true, Glyph::Sparkle);
         c = f.Row(T("eq"), T(eqOn ? "eq.on" : "eq.off"), 110, Glyph::Equalizer);
         if (ui.Button(MakeId("eqb"), c, T("open"))) EqDialog();
         f.End();
