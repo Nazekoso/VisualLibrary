@@ -204,3 +204,7 @@ sc.eq = Ecualizador
 sc.open = Abrir archivos
 sc.scan = Actualizar la biblioteca
 sc.back = Volver
+mini = Mini reproductor encima
+mini.exit = Volver a la ventana normal
+mini.idle = No suena nada todavía
+sc.mini = Mini reproductor encima

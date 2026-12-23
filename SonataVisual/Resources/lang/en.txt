@@ -204,3 +204,7 @@ sc.eq = Equalizer
 sc.open = Open files
 sc.scan = Refresh the library
 sc.back = Go back
+mini = Mini player on top
+mini.exit = Back to the normal window
+mini.idle = Nothing is playing yet
+sc.mini = Mini player on top

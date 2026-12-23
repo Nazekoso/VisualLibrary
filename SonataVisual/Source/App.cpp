@@ -440,6 +440,7 @@ struct Sonata : AppBase {
         shell.toastBottom = cur.t ? 124.f : 24.f;
         Accent();
         if (dirty) Rebuild();
+        if (shell.mini) { DrawMini(w); if (audio.State() == PlayState::Playing) shell.WakeIn(0.25); return; }
         float n = ui.Anim(MakeId("now"), nowOpen ? 1.f : 0.f, 13.f);
         shell.forceDark = n > 0.5f;
         if (n < 0.995f) {
@@ -952,6 +953,25 @@ struct Sonata : AppBase {
         if (ui.Hover(r) && ui.wheel != 0) SetVolume(volume + ui.wheel * 4, false);
     }
 
+    void ToggleMini() { queueOpen = false; shell.SetMini(!shell.mini, 400, 124); }
+    // A small player above the other windows: cover, song, controls and time.
+    void DrawMini(const RectF& w) {
+        Ui& ui = shell.ui; Gfx& g = shell.gfx; Track* t = cur.t;
+        g.FillRoundGradient(w, 0, WithAlpha(LerpColor(ui.pal.popup, ui.pal.accent, 0.22f), 0.85f), WithAlpha(ui.pal.popup, 0.6f), true);
+        shell.CaptionHole({ w.w - 44, 0, 44, kCap });
+        if (ui.IconButton(MakeId("m-exit"), { w.w - 40, 6, 34, 30 }, Glyph::OpenIn, ui.pal.text, true, T("mini.exit") + L"  (T)", 14)) { ToggleMini(); return; }
+        if (!t) { g.Text(T("mini.idle"), { 16, 0, w.w - 60, w.h }, 13.5f, ui.pal.textDim); return; }
+        float s = std::min(w.h - 24, 100.f), in = ui.Appear(MakeId(t->path, 31), 8.f);
+        RectF c{ 12, (w.h - s) / 2, s, s };
+        g.SoftShadow(c, 10, ui.pal.shadow, 12);
+        Cover(c.inset(4 * (1 - in)), CoverKey(t), 10, in);
+        float x = c.r() + 14, tw = w.w - x - 48;
+        g.Text(t->Title(), { x, 12, tw, 20 }, 13.5f, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        g.Text(t->Artist().empty() ? T("unknown") : t->Artist(), { x, 32, tw, 18 }, 12, ui.pal.textDim);
+        float right = w.w - 12;
+        Transport(x + (right - x) / 2, w.h - 54, 17, ui.pal.text, "mini");
+        Timeline({ x, w.h - 30, right - x, 20 }, ui.pal.text, "m-seek");
+    }
     void DrawBar(const RectF& w) {
         Ui& ui = shell.ui; Gfx& g = shell.gfx; Track* t = cur.t;
         RectF r{ 14, w.h - 100, w.w - 28, 86 };
@@ -979,6 +999,7 @@ struct Sonata : AppBase {
         float x = r.r() - 14 - 36;
         if (ui.IconButton(MakeId("b-queue"), { x, r.y + 25, 36, 36 }, Glyph::Queue, ui.pal.text, true, T("queue"), 15, queueOpen)) queueOpen = !queueOpen;
         x -= 38; if (ui.IconButton(MakeId("b-eq"), { x, r.y + 25, 36, 36 }, Glyph::Equalizer, ui.pal.text, true, T("eq"), 15, eqOn)) EqDialog();
+        x -= 38; if (ui.IconButton(MakeId("b-mini"), { x, r.y + 25, 36, 36 }, Glyph::Mini, ui.pal.text, true, T("mini") + L"  (T)", 15)) ToggleMini();
         if (wide) Volume({ x - 156, r.y + 25, 142, 36 }, ui.pal.text, "vol");
         else { x -= 38; if (ui.IconButton(MakeId("b-mute"), { x, r.y + 25, 36, 36 }, VolumeGlyph(), ui.pal.text, true, T(muted ? "unmute" : "mute"))) Mute(); }
         ui.EndOverlay();
@@ -1230,7 +1251,7 @@ struct Sonata : AppBase {
         return false;
     }
     std::vector<std::pair<std::wstring, const char*>> Shortcuts() override {
-        return { { T("key.space"), "sc.play" }, { L"←  →", "sc.seek5" }, { L"Ctrl  ←  →", "sc.nextprev" }, { L"Ctrl  ↑  ↓", "sc.volume" }, { L"M", "sc.mute" }, { L"S", "sc.shuffle" }, { L"R", "sc.repeat" }, { L"N", "sc.now" }, { L"L", "sc.lyrics" }, { L"Q", "sc.queue" }, { L"Ctrl  F", "sc.search" }, { L"Ctrl  E", "sc.eq" }, { L"Ctrl  O", "sc.open" }, { L"F5", "sc.scan" }, { L"Esc", "sc.back" } };
+        return { { T("key.space"), "sc.play" }, { L"←  →", "sc.seek5" }, { L"Ctrl  ←  →", "sc.nextprev" }, { L"Ctrl  ↑  ↓", "sc.volume" }, { L"M", "sc.mute" }, { L"S", "sc.shuffle" }, { L"R", "sc.repeat" }, { L"N", "sc.now" }, { L"L", "sc.lyrics" }, { L"Q", "sc.queue" }, { L"T", "sc.mini" }, { L"Ctrl  F", "sc.search" }, { L"Ctrl  E", "sc.eq" }, { L"Ctrl  O", "sc.open" }, { L"F5", "sc.scan" }, { L"Esc", "sc.back" } };
     }
     void Key(UINT k, bool ctrl, bool shift, bool alt) override {
         if (alt) { if (k == VK_LEFT) Back(); return; }
@@ -1253,6 +1274,7 @@ struct Sonata : AppBase {
         case 'S': Shuffle(); break;
         case 'R': CycleRepeat(); break;
         case 'Q': queueOpen = !queueOpen; break;
+        case 'T': ToggleMini(); break;
         case 'N': if (cur.t) nowOpen = !nowOpen; break;
         case 'L': if (cur.t) { bool on = !(nowOpen && Settings::GetBool(L"lyrics", false)); Settings::SetBool(L"lyrics", on); nowOpen = on || nowOpen; } break;
         case VK_F5: lib.Scan(); break;
