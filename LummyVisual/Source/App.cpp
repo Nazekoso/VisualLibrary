@@ -112,7 +112,7 @@ struct Lummy : AppBase {
         SetThreadExecutionState(ES_CONTINUOUS);
         engine.Shutdown();
         lib.Shutdown();
-        thumbs.Stop(); previewJobs.Clear(); previewJobs.Stop();
+        thumbs.Stop(); previewJobs.Clear(); previewJobs.Stop(); ++hoverToken; hoverJobs.Clear(); hoverJobs.Stop();
         StopProbe();
     }
     bool Message(UINT m, WPARAM w, LPARAM, LRESULT&) override { return MediaKeys::Message(m, w); }
@@ -869,7 +869,7 @@ struct Lummy : AppBase {
                 float hv = 0; bool ctx = false;
                 std::wstring name = StemOf(h.path);
                 if (ui.Area(MakeId(h.path, 1), { c.x, c.y, c.w, c.h + 46 }, name + L", " + FormatTime(h.pos) + L" / " + FormatTime(h.len), &hv, &ctx)) open_ = h.path;
-                DrawThumb(c, h.path, hv, L"");
+                DrawThumb(c, h.path, hv, L"", h.len);
                 g.Text(name, { c.x + 2, c.b() + 8, c.w - 4, 20 }, 13.5f, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
                 g.Text(TF("left", { FormatTime(h.len - h.pos) }), { c.x + 2, c.b() + 28, c.w - 4, 18 }, 12.f, ui.pal.textFaint);
                 if (ctx) shell.Menu(ui.mx, ui.my, { { T("media.play"), L"", Glyph::Play, [this, p = h.path] { PlayInFolder(p); } }, { T("play.start"), L"", Glyph::Refresh, [this, p = h.path] { PlayInFolder(p); Seek(0); } },
@@ -938,7 +938,7 @@ struct Lummy : AppBase {
                 meta += ext + L" · " + FormatBytes(it.size);
                 if (!search.empty() || home) meta = FileNameOf(it.path.substr(0, it.path.find_last_of(L'\\'))) + L" · " + meta;
                 if (ui.Area(MakeId(it.path, 2), { c.x, c.y, c.w, c.h + 46 }, it.name + L", " + meta + (it.meta.ms ? L", " + FormatTime(it.meta.ms) : L""), &hv, &ctx)) open_ = i;
-                DrawThumb(c, it.path, hv, it.meta.ms > 0 ? FormatTime(it.meta.ms) : L"");
+                DrawThumb(c, it.path, hv, it.meta.ms > 0 ? FormatTime(it.meta.ms) : L"", it.meta.ms);
                 if (HeartBadge(lib.colls, it.path, c, hv)) { open_ = -1; Refilter(); }
                 g.Text(it.name, { c.x + 2, c.b() + 8, c.w - 4, 20 }, 13.5f, ui.pal.text, DWRITE_FONT_WEIGHT_SEMI_BOLD);
                 g.Text(meta, { c.x + 2, c.b() + 28, c.w - 4, 18 }, 12.f, ui.pal.textFaint);
@@ -965,7 +965,34 @@ struct Lummy : AppBase {
         homeScroll.End(y - y0 + 20);
     }
 
-    void DrawThumb(const RectF& c, const std::wstring& path, float h, const std::wstring& badge) {
+    // Resting the pointer on a video shows a few moments of it, one after another.
+    Workers hoverJobs{ 1 };
+    std::wstring hoverPath; double hoverSince = 0; std::vector<ComPtr<ID2D1Bitmap>> hoverFrames; int hoverGen = 0; std::atomic<int> hoverToken{ 0 };
+    ID2D1Bitmap* HoverFrame(const std::wstring& path, int64_t ms, float& fade, float& zoom, ID2D1Bitmap*& before) {
+        Ui& ui = shell.ui; Gfx& g = shell.gfx;
+        if (path != hoverPath || hoverGen != g.Generation()) {
+            hoverJobs.Clear(); hoverFrames.clear(); hoverPath = path; hoverSince = ui.time; hoverGen = g.Generation();
+            int tok = ++hoverToken;
+            if (ms >= 8000) hoverJobs.Run([this, path, ms, tok] {
+                for (double at : { 0.25, 0.45, 0.65, 0.85 }) {
+                    Pixels p = VideoFrameAt(path, (int64_t)(ms * at), 360);
+                    if (!p) return;
+                    Host::Post([this, tok, p = std::move(p)] { if (tok == hoverToken) { hoverFrames.push_back(shell.gfx.CreateBitmapBGRA(p.w, p.h, p.px.data(), p.w * 4)); shell.needFrame = true; } });
+                    if (tok != hoverToken) return;      // the pointer went to another video
+                }
+            });
+        }
+        ui.KeepAnimating();
+        double t = ui.time - hoverSince - 0.6;
+        if (t < 0 || hoverFrames.empty()) return nullptr;
+        const double each = 1.2;
+        int i = (int)(t / each) % (int)hoverFrames.size();
+        double in = fmod(t, each);
+        fade = (float)std::min(1.0, in / 0.35); zoom = 1.f + 0.04f * (float)(in / each);
+        before = t >= each ? hoverFrames[(i + hoverFrames.size() - 1) % hoverFrames.size()].Get() : nullptr;
+        return hoverFrames[i].Get();
+    }
+    void DrawThumb(const RectF& c, const std::wstring& path, float h, const std::wstring& badge, int64_t ms = 0) {
         Ui& ui = shell.ui; Gfx& g = shell.gfx;
         if (ui.Hover({ c.x, c.y, c.w, c.h + 46 })) ui.wantHand = true;
         RectF r = c.inset(-2 * h);
@@ -975,6 +1002,19 @@ struct Lummy : AppBase {
         ID2D1Bitmap* t = thumbs.Get(g, path, &failed);
         if (t) g.DrawBitmap(t, r, ui.Appear(MakeId(path, 9)), true, 12);
         else if (failed) g.Icon(Glyph::Film, r, 26, ui.pal.textFaint);
+        bool moving = false;
+        if (ms > 0 && ui.motion > 0 && ui.Hover({ c.x, c.y, c.w, c.h + 46 })) {
+            float fade = 0, zoom = 1; ID2D1Bitmap* before = nullptr;
+            if (ID2D1Bitmap* f = HoverFrame(path, ms, fade, zoom, before)) {
+                moving = true;
+                g.PushClip(r);
+                if (before && fade < 1) g.DrawBitmap(before, r, 1.f, true, 12);
+                RectF z{ r.x - r.w * (zoom - 1) / 2, r.y - r.h * (zoom - 1) / 2, r.w * zoom, r.h * zoom };
+                g.DrawBitmap(f, z, fade, true, 12);
+                g.PopClip();
+            }
+        }
+        if (moving) h *= 0.35f;          // a lighter veil while it moves
         if (h > 0.01f) { float cx = r.x + r.w / 2, cy = r.y + r.h / 2; g.FillRound(r, 12, Rgba(0x000000, 0.25f * h)); g.FillEllipse(cx, cy, 22, 22, Rgba(0xFFFFFF, 0.95f * h)); g.Icon(Glyph::Play, { cx - 22, cy - 22, 45, 44 }, 17, Rgba(0x17181B, h)); }
         float f = Progress(path);
         if (f >= kSeen) { g.FillEllipse(c.x + 21, c.y + 21, 12, 12, Rgba(0x000000, 0.6f)); g.Icon(Glyph::Check, { c.x + 9, c.y + 9, 24, 24 }, 11, Rgba(0xFFFFFF)); }
