@@ -126,3 +126,5 @@ Hace de GitHub en el propio ordenador. En el `settings.ini` de la aplicación po
 Usan los equipos estándar de GitHub, gratuitos en repositorios públicos.
 
 - La publicación del instalador (Visual Library) no se marca como «pre-release» para que GitHub la muestre en la portada. Sigue siendo beta: las aplicaciones lo saben por el final `-beta` de la etiqueta.
+
+- Cada aplicación lleva su propio número de versión, como en las suites de Adobe: solo sube de versión la que cambia. Un arreglo en el código compartido se publica solo en las aplicaciones en las que se nota.
