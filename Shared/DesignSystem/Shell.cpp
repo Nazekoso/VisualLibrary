@@ -8,6 +8,7 @@
 #include <shellscalingapi.h>
 
 Shell shell;
+static std::vector<std::wstring> g_opened; static ULONGLONG g_openAt = 0;   // the last files opened from outside
 
 namespace {
 constexpr ULONG_PTR kCopyDataOpen = 0x564C4231;   // 'VLB1'
@@ -481,6 +482,11 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
             std::wstring s = all.substr(p, e - p); p = e + 1;
             if (s == L"--enqueue") enqueue = true; else if (!s.empty() && s.compare(0, 2, L"--") != 0) v.push_back(s);
         }
+        // Several files chosen in Explorer arrive one program at a time: what comes within a moment joins the previous ones.
+        if (!enqueue && !v.empty()) {
+            if (GetTickCount64() - g_openAt < 2500) { g_opened.insert(g_opened.end(), v.begin(), v.end()); v = g_opened; } else g_opened = v;
+            g_openAt = GetTickCount64();
+        }
         Host::Post([this, v, enqueue] { if (!v.empty()) app->Open(v, enqueue); });
         ShowFromTray();
         return TRUE;
@@ -648,7 +654,7 @@ int Shell::Run(HINSTANCE inst, int show, AppBase* a) {
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     RECT rc; GetClientRect(hwnd, &rc);
     gfx.Resize(rc.right, rc.bottom);
-    if (!files.empty()) app->Open(files, enqueue);
+    if (!files.empty()) { app->Open(files, enqueue); if (!enqueue) { g_opened = files; g_openAt = GetTickCount64(); } }
     ShowWindow(hwnd, kApp.minW && Settings::GetBool(L"win.max", false) && show == SW_SHOWNORMAL ? SW_SHOWMAXIMIZED : show);
     Frame();
 
