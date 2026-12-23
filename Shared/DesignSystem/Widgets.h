@@ -56,9 +56,9 @@ struct SideBar {
     bool Item(uint64_t salt, const std::wstring& label, wchar_t icon, bool on, bool* ctx = nullptr, const std::wstring& count = L"");
     bool Head(const char* key, const char* addTip = nullptr);   // section title; true when its + button is pressed
     void Note(const std::wstring& text);
-    void End(float pad = 12) { s_.End(y_ - y0_ + pad); }
+    void End(float pad = 12);
 private:
-    ScrollArea& s_; RectF r_; bool wide_; float y_, y0_;
+    ScrollArea& s_; RectF r_; bool wide_; float y_, y0_, sel_ = -1;
 };
 
 // ---- Collections ---------------------------------------------------------------

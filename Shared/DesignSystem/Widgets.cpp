@@ -556,6 +556,21 @@ SideBar::SideBar(ScrollArea& s, const RectF& r) : s_(s), r_(r), wide_(r.w > 100)
     y0_ = y_ = v.y - s.Begin(MakeId("side"), v);
 }
 
+// The selected item's highlight glides to it, and its accent line stretches on the way.
+void SideBar::End(float pad) {
+    Ui& ui = shell.ui; Gfx& g = ui.g;
+    float shown = ui.Anim(MakeId("side-sel-a"), sel_ >= 0 ? 1.f : 0.f, 14.f);
+    if (sel_ >= 0 && shown < 0.02f) ui.AnimSet(MakeId("side-sel-y"), sel_);   // appear in place, not from elsewhere
+    float y = ui.Anim(MakeId("side-sel-y"), sel_ >= 0 ? sel_ : ui.Peek(MakeId("side-sel-y")), 15.f);
+    if (shown > 0.01f) {
+        RectF q{ 8, y, r_.w - 17, 36 };
+        float stretch = std::min(18.f, std::abs((sel_ >= 0 ? sel_ : y) - y) * 0.35f);
+        g.FillRound(q, 8, WithAlpha(ui.pal.text, 0.07f * shown));
+        g.FillRound({ q.x, q.y + 10 - stretch / 2, 3, (16 + stretch) * shown }, 1.5f, ui.pal.accent);
+    }
+    s_.End(y_ - y0_ + pad);
+}
+
 bool SideBar::Item(uint64_t salt, const std::wstring& label, wchar_t icon, bool on, bool* ctx, const std::wstring& count) {
     Ui& ui = shell.ui; Gfx& g = ui.g;
     RectF q{ 8, y_, r_.w - 17, 36 }; float h = 0; Id id = MakeId(label, 77 + salt);
@@ -563,8 +578,8 @@ bool SideBar::Item(uint64_t salt, const std::wstring& label, wchar_t icon, bool 
     ui.acc.back().selected = on;
     if (ui.Hover(q)) { ui.wantHand = true; if (!wide_) ui.ShowTip(id, q, label); }
     float a = ui.Anim(id + 9, on ? 1.f : 0.f, 16.f);
-    g.FillRound(q, 8, WithAlpha(ui.pal.text, 0.07f * std::max(h, a)));
-    g.FillRound({ q.x, q.y + 18 - 8 * a, 3, 16 * a }, 1.5f, ui.pal.accent);
+    if (on) sel_ = q.y;
+    g.FillRound(q, 8, WithAlpha(ui.pal.text, 0.07f * h * (1 - a)));
     g.Icon(icon, { q.x + (wide_ ? 8.f : 0.f), q.y, wide_ ? 28.f : q.w, q.h }, 15.5f, LerpColor(ui.pal.textDim, ui.pal.accentText, a));
     float cw = count.empty() ? 0 : g.MeasureText(count, 12) + 14;
     if (wide_) g.Text(label, { q.x + 44, q.y, q.w - 50 - cw, q.h }, 13.5f, LerpColor(ui.pal.textDim, ui.pal.text, std::max(a, h)), on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL);
