@@ -1,6 +1,7 @@
 // Checks of Sonata's engine without a sound card. AudioTests <folder with tone.* and gap_a/gap_b files>
 #include "../SonataVisual/Source/Audio.h"
 #include "../SonataVisual/Source/Tags.h"
+#include "../SonataVisual/Source/Lyrics.h"
 #include <cstdio>
 const AppInfo kApp{ L"Tests", L"Tests", L"0", 0, 0, 1, 1, 1, 1, false };
 static int bad = 0;
@@ -19,6 +20,13 @@ static std::vector<float> RenderAll(Mixer& m, int block = 777) { std::vector<flo
 int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     std::wstring dir = argc > 1 ? argv[1] : L"out\\media";
+    { // lyrics: tags, several times on a line, offset, word times, plain text
+        Lyrics l = ParseLyrics(L"[ar:Someone]\r\n[offset:+500]\r\n[00:10.5][01:00.00]Chorus\r\n[00:02.25]<00:02.25>First <00:03.00>line\r\n");
+        CHECK(l.timed && l.lines.size() == 3 && l.lines[0].ms == 1750 && l.lines[0].text == L"First line" && l.lines[1].ms == 10000 && l.lines[2].ms == 59500, "timed lyrics");
+        CHECK(l.At(0) == -1 && l.At(1750) == 0 && l.At(60000) == 2, "line being sung");
+        Lyrics p = ParseLyrics(L"\n[Chorus]\nWords here\n\n");
+        CHECK(!p.timed && p.lines.size() == 2 && p.lines[0].text == L"[Chorus]", "plain lyrics");
+    }
     if (GetFileAttributesW((dir + L"\\tone.flac").c_str()) == INVALID_FILE_ATTRIBUTES) { printf("FAIL  test sounds not found: give their folder\n"); return 2; }
     for (auto [in, out] : { std::pair{ 44100, 48000 }, { 48000, 44100 }, { 96000, 44100 }, { 22050, 48000 }, { 44100, 192000 } }) {
         std::vector<float> s((size_t)in * 2), o;

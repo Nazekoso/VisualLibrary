@@ -1,4 +1,4 @@
-add_executable(AudioTests audio.cpp "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Mixer.cpp" "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Decoders.cpp" "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Player.cpp" "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Tags.cpp")
+add_executable(AudioTests audio.cpp "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Mixer.cpp" "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Decoders.cpp" "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Player.cpp" "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Tags.cpp" "${CMAKE_SOURCE_DIR}/SonataVisual/Source/Lyrics.cpp")
 target_link_libraries(AudioTests PRIVATE shared tp_miniaudio tp_vorbis tp_opusfile tp_taglib mfplat mfreadwrite mfuuid propsys)
 target_compile_options(AudioTests PRIVATE ${VL_OPTS})
 

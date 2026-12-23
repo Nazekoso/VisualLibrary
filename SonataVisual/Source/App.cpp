@@ -2,6 +2,7 @@
 #include "../../Shared/Updates/Updates.h"
 #include "Library.h"
 #include "Audio.h"
+#include "Lyrics.h"
 #include "../../Shared/DesignSystem/Widgets.h"
 #include "../../Shared/WindowsIntegration/Media.h"
 #include "../../Shared/CommonInfrastructure/Queue.h"
@@ -70,6 +71,8 @@ struct Sonata : AppBase {
     std::array<float, 10> eq{}; bool eqOn = false;
     TagEdit edit;
     std::wstring artNow, artBefore; double artAt = 0;
+    Lyrics lyrics; bool lyricsReady = false; float lyricsW = 0; std::vector<float> lyricH;   // heights at width lyricsW
+    float lyricsScroll = 0; double lyricsHand = -10;      // the person scrolled: follow the song again a moment later
     std::vector<AudioDevice> devices;
     float bars[48]{};
 
@@ -236,14 +239,15 @@ struct Sonata : AppBase {
         if (!cur.t) return;
         shell.SetTitle(cur.t->Title() + (cur.t->Artist().empty() ? L"" : L" · " + cur.t->Artist()));
         ArtChanged();
-        coverBytes.reset();
+        coverBytes.reset(); lyrics = {}; lyricsReady = false; lyricH.clear(); lyricsHand = -10;
         jobs.Clear();
         bool tell = Settings::GetBool(L"notify", false) && GetForegroundWindow() != shell.hwnd;
         jobs.Run([this, path = cur.t->path, id = cur.id, tell, title = cur.t->Title(), text = cur.t->Artist()] {
             auto d = std::make_shared<std::vector<uint8_t>>(CoverData(path));
+            auto ly = std::make_shared<Lyrics>(LoadLyrics(path));
             HBITMAP bmp = nullptr;
             if (tell && !d->empty()) if (Pixels p = DecodeImageMemory(d->data(), d->size(), 256)) bmp = CreateBitmap((int)p.w, (int)p.h, 1, 32, p.px.data());
-            Host::Post([=, this] { if (id != cur.id) { if (bmp) DeleteObject(bmp); return; } coverBytes = d->empty() ? nullptr : d; UpdateMedia(); if (tell) Tray::Notify(title, text, bmp); });
+            Host::Post([=, this] { if (id != cur.id) { if (bmp) DeleteObject(bmp); return; } lyrics = std::move(*ly); lyricsReady = true; lyricH.clear(); coverBytes = d->empty() ? nullptr : d; UpdateMedia(); if (tell) Tray::Notify(title, text, bmp); });
         });
         UpdateMedia(); UpdateTray();
         shell.needFrame = true;
@@ -870,6 +874,7 @@ struct Sonata : AppBase {
     void DrawNow(const RectF& w, float n) {
         Ui& ui = shell.ui; Gfx& g = shell.gfx; Track* t = cur.t;
         if (!t) { nowOpen = false; return; }
+        UpdateBars();
         ui.BeginOverlay(); if (nowOpen) ui.BlockRect(w);
         g.SetOpacity(n);
         float mix = ui.motion > 0 ? Clamp01((float)(ui.time - artAt) / 0.7f) : 1.f; if (mix < 1) ui.KeepAnimating();
@@ -882,28 +887,50 @@ struct Sonata : AppBase {
         RectF bk{ 14, 8, 38, 34 }; shell.CaptionHole(bk);
         if (ui.IconButton(MakeId("now-x"), bk, Glyph::ChevronDown, fg, true, T("now.close"), 15)) nowOpen = false;
         float right = queueOpen ? 356.f : 0.f, W = w.w - right, H = w.h;
-        bool wide = W > 860;
+        bool wide = W > 860, words = Settings::GetBool(L"lyrics", false);
+        float side = Clamp01(ui.Anim(MakeId("now-lyr"), words ? 1.f : 0.f, 9.f));   // 1: the words take the right half
         float cs = wide ? std::min({ H - 230.f, W * 0.42f, 520.f }) : std::min(H - 350.f, W - 120.f); cs = std::max(cs, 120.f);
         float slide = 40 * (1 - n);
         float bw = wide ? cs + 60 + std::min(480.f, W - cs - 180) : std::max(cs, std::min(W - 60, 480.f));
         float x = (W - bw) / 2, top = wide ? (H - cs) / 2 - 10 + slide : 56 + slide;
         RectF c{ wide ? x : (W - cs) / 2, top, cs, cs };
-        g.SoftShadow(c, 20, Rgba(0x000000, 0.5f), 34);
-        g.FillRound(c, 20, Rgba(0xFFFFFF, 0.08f));
+        RectF lyr{};
+        if (wide && side > 0) {
+            // Cover, title and controls in a column on the left; the words fill the rest.
+            float colW = std::min(W * 0.4f, 460.f), cs2 = std::max(120.f, std::min(colW - 80, H - 330.f));
+            RectF c2{ (colW - cs2) / 2 + 30, (H - cs2 - 210) / 2 + slide, cs2, cs2 };
+            c = { Lerp(c.x, c2.x, side), Lerp(c.y, c2.y, side), Lerp(cs, cs2, side), Lerp(cs, cs2, side) }; cs = c.w;
+            lyr = { colW + 40, 64, W - colW - 90, H - 140 };
+        } else if (!wide && side > 0) lyr = { 30, 56 + slide, W - 60, cs };
+        float coverA = wide ? 1.f : 1 - side;          // on a narrow window the words take the cover's place
+        g.SetOpacity(n * coverA);
+        // The cover breathes with the music while it plays.
+        float beat = audio.State() == PlayState::Playing && ui.motion > 0 ? std::min(1.f, bars[1] * 0.7f + bars[3] * 0.3f) : 0.f;
+        float pulse = ui.Anim(MakeId("now-beat"), beat, 10.f) * 0.012f * cs;
+        RectF cv{ c.x - pulse, c.y - pulse, c.w + 2 * pulse, c.h + 2 * pulse };
+        g.SoftShadow(cv, 20, Rgba(0x000000, 0.5f), 34 + pulse * 3);
+        g.FillRound(cv, 20, Rgba(0xFFFFFF, 0.08f));
         bool none = false; ID2D1Bitmap* a = art.Get(g, t->path, &none);
-        if (!artBefore.empty() && mix < 1) if (auto* o = art.Get(g, artBefore)) g.DrawBitmap(o, c, n * (1 - mix), true, 20);
-        if (a) g.DrawBitmap(a, c, n * mix, true, 20); else if (none) g.Icon(Glyph::Music, c, cs * 0.3f, Rgba(0xFFFFFF, 0.5f));
-        float ix = wide ? c.r() + 60 : x, iw = wide ? bw - cs - 60 : bw, iy = wide ? top + cs / 2 - 130 : c.b() + 20;
-        Align al = wide ? Align::Left : Align::Center;
-        float th = 0; g.MeasureText(t->Title(), 32, DWRITE_FONT_WEIGHT_BOLD, iw, &th); th = std::min(th, wide ? 86.f : 44.f);
-        g.PushClip({ ix, iy, iw, th + 2 }); g.Text(t->Title(), { ix, iy, iw, th }, wide ? 32.f : 24.f, fg, DWRITE_FONT_WEIGHT_BOLD, al, !wide, wide); g.PopClip();
+        if (!artBefore.empty() && mix < 1) if (auto* o = art.Get(g, artBefore)) g.DrawBitmap(o, cv, n * coverA * (1 - mix), true, 20);
+        if (a) g.DrawBitmap(a, cv, n * coverA * mix, true, 20); else if (none) g.Icon(Glyph::Music, cv, cs * 0.3f, Rgba(0xFFFFFF, 0.5f));
+        g.SetOpacity(n);
+        if (side > 0) { g.SetOpacity(n * side); DrawLyrics(lyr, side); g.SetOpacity(n); }
+        bool column = wide && side > 0.5f;          // title and controls under the cover
+        float ix = column ? c.x - 20 : wide ? c.r() + 60 : x, iw = column ? c.w + 40 : wide ? bw - cs - 60 : bw, iy = column ? c.b() + 24 : wide ? top + cs / 2 - 130 : c.b() + 20;
+        if (wide && side > 0 && !column) g.SetOpacity(n * (1 - side * 2));
+        else if (column) g.SetOpacity(n * (side * 2 - 1));
+        Align al = wide && !column ? Align::Left : Align::Center;
+        bool big = wide && !column;
+        float th = 0; g.MeasureText(t->Title(), 32, DWRITE_FONT_WEIGHT_BOLD, iw, &th); th = std::min(th, big ? 86.f : 44.f);
+        g.PushClip({ ix, iy, iw, th + 2 }); g.Text(t->Title(), { ix, iy, iw, th }, big ? 32.f : 24.f, fg, DWRITE_FONT_WEIGHT_BOLD, al, !big, big); g.PopClip();
         ui.AccText(MakeId("now-t"), { ix, iy, iw, th }, t->Title());
         iy += th + 6;
         ui.Label("now-a", t->Artist().empty() ? T("unknown") : t->Artist(), { ix, iy, iw, 26 }, 17, Rgba(0xFFFFFF, 0.88f), DWRITE_FONT_WEIGHT_SEMI_BOLD, al); iy += 27;
-        ui.Label("now-b", t->album + (t->year ? (t->album.empty() ? L"" : L" · ") + std::to_wstring(t->year) : L""), { ix, iy, iw, 22 }, 14, Rgba(0xFFFFFF, 0.72f), DWRITE_FONT_WEIGHT_NORMAL, al); iy += wide ? 40 : 30;
-        if (wide && Settings::GetBool(L"visual", true)) { Visualizer({ ix, iy, iw, 44 }); iy += 58; }
-        Timeline({ ix - (wide ? 52 : 0), iy, iw + (wide ? 104 : 0), 26 }, fg, "seek2"); iy += 58;
+        ui.Label("now-b", t->album + (t->year ? (t->album.empty() ? L"" : L" · ") + std::to_wstring(t->year) : L""), { ix, iy, iw, 22 }, 14, Rgba(0xFFFFFF, 0.72f), DWRITE_FONT_WEIGHT_NORMAL, al); iy += big ? 40 : 30;
+        if (big && Settings::GetBool(L"visual", true)) { Visualizer({ ix, iy, iw, 44 }); iy += 58; }
+        Timeline({ ix - (big ? 52 : 0), iy, iw + (big ? 104 : 0), 26 }, fg, "seek2"); iy += 58;
         Transport(wide ? ix + iw / 2 : W / 2, iy, 27, fg, "now"); iy += 50;
+        g.SetOpacity(n);
         float by = H - 56;
         RectF line{ 24, by, W - 48, 36 };
         if (ui.IconButton(MakeId("n-fav"), { line.x, by, 36, 36 }, t->fav ? Glyph::HeartFill : Glyph::Heart, fg, true, T(t->fav ? "fav.remove" : "fav.add"), 16)) lib.SetFav(t, !t->fav);
@@ -911,17 +938,62 @@ struct Sonata : AppBase {
         g.Text(Quality(t) + (audio.ExclusiveActive() ? L" · " + T("exclusive.short") : L""), { line.x + 90, by, line.w - 460, 36 }, 12.5f, Rgba(0xFFFFFF, 0.7f));
         if (ui.IconButton(MakeId("n-queue"), { line.r() - 36, by, 36, 36 }, Glyph::Queue, fg, true, T("queue"), 16, queueOpen)) queueOpen = !queueOpen;
         if (ui.IconButton(MakeId("n-eq"), { line.r() - 76, by, 36, 36 }, Glyph::Equalizer, fg, true, T("eq"), 16, eqOn)) EqDialog();
-        Volume({ line.r() - 250, by, 160, 36 }, fg, "vol2");
+        if (ui.IconButton(MakeId("n-lyr"), { line.r() - 116, by, 36, 36 }, Glyph::Lyrics, fg, true, T("lyrics"), 16, words)) Settings::SetBool(L"lyrics", !words);
+        Volume({ line.r() - 290, by, 160, 36 }, fg, "vol2");
         g.SetOpacity(1);
         ui.EndOverlay();
     }
-    void Visualizer(const RectF& r) {
+    // Words of the song: the line being sung is bright and stays a little above the middle; click a line to go there.
+    void DrawLyrics(const RectF& r, float shown) {
+        Ui& ui = shell.ui; Gfx& g = shell.gfx; const float size = r.w > 560 ? 30.f : 24.f, gap = size * 0.55f;
+        if (!lyricsReady) return;
+        if (lyrics.empty()) {
+            ui.Label("lyr-none", T("lyrics.none"), { r.x, r.y + r.h / 2 - 40, r.w, 30 }, 18, Rgba(0xFFFFFF, 0.85f), DWRITE_FONT_WEIGHT_SEMI_BOLD, Align::Center);
+            g.Text(T("lyrics.how"), { r.x + 20, r.y + r.h / 2 - 6, r.w - 40, 60 }, 13.5f, Rgba(0xFFFFFF, 0.62f), DWRITE_FONT_WEIGHT_NORMAL, Align::Center, false, true);
+            return;
+        }
+        if (lyricsW != r.w || lyricH.size() != lyrics.lines.size()) {
+            lyricsW = r.w; lyricH.clear();
+            for (auto& l : lyrics.lines) { float h = 0; g.MeasureText(l.text.empty() ? L"\u266A" : l.text, size, DWRITE_FONT_WEIGHT_BOLD, r.w, &h); lyricH.push_back(std::max(h, size * 1.3f)); }
+        }
+        int now = lyrics.At((int)Time() + 250);         // a little early: the eye reads before the voice sings
+        float total = 0, focus = 0;
+        for (size_t i = 0; i < lyricH.size(); ++i) { if ((int)i == now) focus = total + lyricH[i] / 2; total += lyricH[i] + gap; }
+        bool hand = ui.time - lyricsHand < 3.5;
+        if (ui.Hover(r) && ui.wheel != 0) { lyricsScroll = std::clamp(lyricsScroll - ui.wheel * 90, -r.h * 0.35f, std::max(0.f, total - r.h * 0.35f)); ui.wheel = 0; lyricsHand = ui.time; hand = true; }
+        if (!hand) lyricsScroll = lyrics.timed && now >= 0 ? focus - r.h * 0.35f : lyrics.timed ? -r.h * 0.35f : std::clamp(lyricsScroll, -r.h * 0.1f, std::max(0.f, total - r.h * 0.6f));
+        float sc = ui.Anim(MakeId("lyr-scroll"), lyricsScroll, hand ? 18.f : 5.5f);
+        g.PushClip(r);
+        float y = r.y - sc;
+        for (size_t i = 0; i < lyrics.lines.size(); ++i) {
+            const auto& l = lyrics.lines[i]; float h = lyricH[i];
+            if (y + h > r.y - 40 && y < r.b() + 40) {
+                bool on = (int)i == now;
+                float e = lyrics.timed ? ui.Anim(MakeId("lyr-l") + i, on ? 1.f : 0.f, 7.f) : 1.f;
+                float edge = std::min(Clamp01((y + h - r.y) / 70.f), Clamp01((r.b() - y) / 70.f));   // fades out at the top and bottom
+                RectF lr{ r.x + 6 * e, y, r.w - 6, h };
+                bool hot = lyrics.timed && l.ms >= 0 && ui.Hover(lr) && !ui.Blocked();
+                float alpha = (0.34f + 0.66f * e + (hot ? 0.18f : 0.f)) * edge;
+                g.SetOpacity(shown * std::min(1.f, alpha));
+                g.Text(l.text.empty() ? L"\u266A" : l.text, lr, size, Rgba(0xFFFFFF), DWRITE_FONT_WEIGHT_BOLD, Align::Left, false, true);
+                g.SetOpacity(shown);
+                if (lyrics.timed && l.ms >= 0 && ui.Area(MakeId("lyr-a") + i, lr, l.text, nullptr, nullptr, nullptr, AccRole::Button, false)) { Seek(l.ms); lyricsHand = -10; }
+            }
+            y += h + gap;
+        }
+        g.PopClip();
+        if (audio.State() == PlayState::Playing) ui.KeepAnimating();
+    }
+    void UpdateBars() {          // once a frame while the screen is open: the bars and the cover's pulse
         static float mono[2048];
         const int n = 48; float now[48];
         audio.Scope(mono, 2048); Spectrum(mono, std::max(8000, audio.OutRate()), now, n);
-        bool on = audio.State() == PlayState::Playing; float bw = r.w / n;
+        bool on = audio.State() == PlayState::Playing;
+        for (int i = 0; i < n; ++i) { float v = on ? now[i] : 0; bars[i] = v > bars[i] ? Lerp(bars[i], v, 0.55f) : std::max(v, bars[i] - shell.ui.dt * 1.6f); }
+    }
+    void Visualizer(const RectF& r) {
+        const int n = 48; float bw = r.w / n;
         for (int i = 0; i < n; ++i) {
-            float v = on ? now[i] : 0; bars[i] = v > bars[i] ? Lerp(bars[i], v, 0.55f) : std::max(v, bars[i] - shell.ui.dt * 1.6f);
             float h = 3 + (r.h - 3) * bars[i];
             shell.gfx.FillRound({ r.x + i * bw + 1.5f, r.b() - h, bw - 3, h }, std::min(2.f, (bw - 3) / 2), LerpColor(Rgba(0xFFFFFF, 0.55f), shell.ui.pal.accentText, 0.6f));
         }

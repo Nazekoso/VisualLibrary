@@ -164,3 +164,6 @@ assoc.kind = Audio
 assoc.desc = Music player of the Visual Library suite.
 assoc.folder = Play with Sonata Visual
 assoc.enqueue = Add to Sonata's queue
+lyrics = Lyrics
+lyrics.none = This song has no lyrics
+lyrics.how = Put a .lrc file with the same name next to the song, or save the lyrics in its tags, and they will show here following the music.

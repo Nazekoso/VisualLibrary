@@ -164,3 +164,6 @@ assoc.kind = Audio
 assoc.desc = Reproductor de música de la suite Visual Library.
 assoc.folder = Reproducir con Sonata Visual
 assoc.enqueue = Añadir a la cola de Sonata
+lyrics = Letra
+lyrics.none = Esta canción no tiene letra
+lyrics.how = Pon un archivo .lrc con el mismo nombre junto a la canción, o guarda la letra en sus etiquetas, y aparecerá aquí siguiendo la música.

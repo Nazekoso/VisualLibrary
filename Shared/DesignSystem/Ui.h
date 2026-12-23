@@ -30,7 +30,7 @@ namespace Glyph {
         Language = 0xF2B7, Speaker = 0xE7F5, Link = 0xE71B, Aspect = 0xE799, Clear = 0xE894, Edit = 0xE70F, Save = 0xE74E,
         Download = 0xE896, Color = 0xE790, Shield = 0xEA18, Heart = 0xEB51, HeartFill = 0xEB52, Person = 0xE77B, Tag = 0xE8EC,
         Calendar = 0xE787, Copy = 0xE8C8, Grid = 0xF0E2, Repair = 0xE90F, Queue = 0xE8FD, Mini = 0xE9A6,
-        Slideshow = 0xE786, OpenIn = 0xE8A7, Pin = 0xE718, Film = 0xE8B2, Music = 0xE8D6, Clock = 0xE823, Fit = 0xE9A6;
+        Slideshow = 0xE786, OpenIn = 0xE8A7, Pin = 0xE718, Film = 0xE8B2, Music = 0xE8D6, Clock = 0xE823, Fit = 0xE9A6, Lyrics = 0xE720;
 }
 
 enum class BtnStyle { Primary, Secondary, Subtle, Danger };
