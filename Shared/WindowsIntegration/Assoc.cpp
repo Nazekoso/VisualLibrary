@@ -90,3 +90,18 @@ void Unregister(const std::wstring& id, const std::wstring& dir) {
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 }
+
+namespace Assoc {
+void AddRecent(const std::vector<std::wstring>& files) {
+    std::wstring self(32768, 0); self.resize(GetModuleFileNameW(nullptr, self.data(), 32768));
+    if (NeedsRegister(self)) return;   // a copy that is not the installed one: leave Windows' lists alone
+    const std::wstring appId = L"VisualLibrary." + std::wstring(kApp.id);
+    for (size_t i = 0; i < files.size() && i < 10; ++i) {
+        IShellItem* item = nullptr;
+        if (FAILED(SHCreateItemFromParsingName(files[i].c_str(), nullptr, IID_PPV_ARGS(&item)))) continue;
+        SHARDAPPIDINFO info{ item, appId.c_str() };
+        SHAddToRecentDocs(SHARD_APPIDINFO, &info);
+        item->Release();
+    }
+}
+}

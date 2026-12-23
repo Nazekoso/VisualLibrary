@@ -467,7 +467,7 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_DROPFILES: {
         auto files = DroppedFiles((HDROP)wp);
         SetForegroundWindow(hwnd);
-        app->Open(files, GetKeyState(VK_SHIFT) < 0);
+        app->Open(files, GetKeyState(VK_SHIFT) < 0); Assoc::AddRecent(files);
         needFrame = true;
         return 0;
     }
@@ -487,7 +487,7 @@ LRESULT Shell::Proc(UINT msg, WPARAM wp, LPARAM lp) {
             if (GetTickCount64() - g_openAt < 2500) { g_opened.insert(g_opened.end(), v.begin(), v.end()); v = g_opened; } else g_opened = v;
             g_openAt = GetTickCount64();
         }
-        Host::Post([this, v, enqueue] { if (!v.empty()) app->Open(v, enqueue); });
+        Host::Post([this, v, enqueue] { if (!v.empty()) { app->Open(v, enqueue); Assoc::AddRecent(v); } });
         ShowFromTray();
         return TRUE;
     }
@@ -654,7 +654,7 @@ int Shell::Run(HINSTANCE inst, int show, AppBase* a) {
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     RECT rc; GetClientRect(hwnd, &rc);
     gfx.Resize(rc.right, rc.bottom);
-    if (!files.empty()) { app->Open(files, enqueue); if (!enqueue) { g_opened = files; g_openAt = GetTickCount64(); } }
+    if (!files.empty()) { app->Open(files, enqueue); Assoc::AddRecent(files); if (!enqueue) { g_opened = files; g_openAt = GetTickCount64(); } }
     ShowWindow(hwnd, kApp.minW && Settings::GetBool(L"win.max", false) && show == SW_SHOWNORMAL ? SW_SHOWMAXIMIZED : show);
     Frame();
 

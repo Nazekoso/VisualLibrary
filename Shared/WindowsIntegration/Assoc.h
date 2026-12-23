@@ -17,4 +17,6 @@ struct Types {
 bool Register(const std::wstring& exe, const Types& t);          // for kApp
 bool NeedsRegister(const std::wstring& exe);                     // not yet, or another version or place
 void Unregister(const std::wstring& id, const std::wstring& dir);   // only if it points into that folder
+// Files opened from outside go to the app's jump list on the taskbar (Windows' own "Recent"); only an installed copy.
+void AddRecent(const std::vector<std::wstring>& files);
 }
