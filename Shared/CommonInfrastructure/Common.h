@@ -82,6 +82,8 @@ bool IsDirectory(const std::wstring& path);
 bool FileExists(const std::wstring& path);
 int CompareNatural(const std::wstring& a, const std::wstring& b);   // "2" before "10", like Explorer
 std::wstring ExeDir();
+bool MachineWide(const std::wstring& path);           // inside Program Files: for everyone on this computer
+bool IsElevated();                                     // running with administrator rights
 DWORD WindowsBuild();
 
 // Runs closures on the UI thread (implemented by the window).

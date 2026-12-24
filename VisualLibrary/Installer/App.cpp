@@ -2,6 +2,10 @@
 #include "Core.h"
 #include "../../Shared/Updates/Updates.h"
 #include "../../Shared/WindowsIntegration/Files.h"
+#include <exdisp.h>
+#include <shldisp.h>
+#include <shlguid.h>
+#pragma comment(lib, "oleaut32.lib")
 
 const AppInfo kApp{ L"VisualLibrary", L"Visual Library", APP_VERSION, 0xB9C0CE, 0x3C4350, 1120, 780, 760, 620, false, APP_CHANNEL };
 
@@ -21,12 +25,31 @@ struct Slot {
     St st = St::Idle; Kind kind = Kind::Install;
     vl::Phase phase = vl::Phase::Prepare; uint64_t done = 0, total = 0;
     vl::Result err;
-    bool Update() const { return in && has && vl::CompareVersions(rel.version, in.version) > 0; }
+    bool move = false;                       // installed only for this user: goes to Program Files, for everyone
+    bool Update() const { return in && has && (vl::CompareVersions(rel.version, in.version) > 0 || move); }
     bool Busy() const { return st == St::Queued || st == St::Working; }
 };
 
+// From a window with administrator rights, apps still open as the person (their drag and drop and their settings): through Explorer.
+bool OpenAsUser(const std::wstring& exe, const std::wstring& args, const std::wstring& dir) {
+    if (!IsElevated()) return (INT_PTR)ShellExecuteW(nullptr, L"open", exe.c_str(), args.empty() ? nullptr : args.c_str(), dir.c_str(), SW_SHOWNORMAL) > 32;
+    ComPtr<IShellWindows> sw; ComPtr<IDispatch> disp, bg, app; ComPtr<IServiceProvider> sp; ComPtr<IShellBrowser> sb; ComPtr<IShellView> sv;
+    ComPtr<IShellFolderViewDual> fv; ComPtr<IShellDispatch2> sd; long hw = 0; VARIANT loc{}, none{};
+    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&sw)))
+        || sw->FindWindowSW(&loc, &none, SWC_DESKTOP, &hw, SWFO_NEEDDISPATCH, &disp) != S_OK || !disp
+        || FAILED(disp.As(&sp)) || FAILED(sp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&sb))) || FAILED(sb->QueryActiveShellView(&sv))
+        || FAILED(sv->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(&bg))) || FAILED(bg.As(&fv)) || FAILED(fv->get_Application(&app)) || FAILED(app.As(&sd))) return false;
+    BSTR file = SysAllocString(exe.c_str());
+    VARIANT va{}, vd{}, vo{}, vs{}; va.vt = vd.vt = vo.vt = VT_BSTR; va.bstrVal = SysAllocString(args.c_str()); vd.bstrVal = SysAllocString(dir.c_str()); vo.bstrVal = SysAllocString(L"open");
+    vs.vt = VT_I4; vs.lVal = SW_SHOWNORMAL;
+    HRESULT hr = sd->ShellExecute(file, va, vd, vo, vs);
+    SysFreeString(file); VariantClear(&va); VariantClear(&vd); VariantClear(&vo);
+    return SUCCEEDED(hr);
+}
+
 struct VisualLib : AppBase {
     vl::Env env;
+    std::wstring pending;                    // --do: jobs that the copy without permission handed over
     Slot slot[N];
     ComPtr<ID2D1Bitmap> icon[N]; int iconGen = -1;
     bool settings = false, loading = false, closing = false;
@@ -50,6 +73,7 @@ struct VisualLib : AppBase {
         bool closed = false;            // --data-dir: a closed profile that leaves Windows alone
         int n = 0; LPWSTR* v = CommandLineToArgvW(GetCommandLineW(), &n);
         for (int i = 1; i < n; ++i) if (!wcsncmp(v[i], L"--data-dir=", 11)) closed = true;
+        for (int i = 1; i < n; ++i) if (!wcsncmp(v[i], L"--do=", 5)) pending = v[i] + 5;
         LocalFree(v);
         env = closed ? vl::FolderEnv(AppDataDir()) : vl::RealEnv();
         wchar_t full[2048]; if (closed && GetFullPathNameW(env.data.c_str(), 2048, full, nullptr)) env = vl::FolderEnv(full);
@@ -74,7 +98,10 @@ struct VisualLib : AppBase {
         shell.Confirm(T("close.busy"), T("close.busy.d"), T("close.busy.ok"), true, [this] { closing = true; CancelAll(); });
         return false;
     }
-    void Refresh() { for (int i = 0; i < N; ++i) slot[i].in = vl::Find(env, vl::kApps[i].id); shell.needFrame = true; }
+    void Refresh() {
+        for (int i = 0; i < N; ++i) { slot[i].in = vl::Find(env, vl::kApps[i].id); slot[i].move = env.real && slot[i].in && !MachineWide(slot[i].in.dir); }
+        shell.needFrame = true;
+    }
 
     // Everything beside the program: works without Internet and is the way back if GitHub cannot be reached.
     static std::wstring Beside() { std::wstring d = ExeDir() + L"\\packages"; return Settings::Get(L"source").empty() && IsDirectory(d) ? d : L""; }
@@ -95,6 +122,7 @@ struct VisualLib : AppBase {
                     for (auto& x : v) if (x.id == vl::kApps[i].id) { s.rel = x; s.has = true; }
                     if (!s.has) s.sel = false;
                 }
+                RunPending();
                 shell.needFrame = true;
             });
         });
@@ -102,9 +130,32 @@ struct VisualLib : AppBase {
 
     // ---- Jobs --------------------------------------------------------------
 
+    // Program Files needs an administrator: Visual Library opens again with permission and carries on with these jobs there.
+    void Elevate(const std::vector<Job>& v) {
+        std::wstring todo, self(32768, 0); self.resize(GetModuleFileNameW(nullptr, self.data(), 32768));
+        for (auto& j : v) todo += (todo.empty() ? L"" : L",") + std::wstring(j.kind == Kind::Install ? L"i:" : L"u:") + vl::kApps[j.app].id + (j.userData ? L":1" : L"");
+        std::wstring args = L"--after=" + std::to_wstring(GetCurrentProcessId()) + L" --do=" + todo;
+        SHELLEXECUTEINFOW x{ sizeof(x) }; x.hwnd = shell.hwnd; x.lpVerb = L"runas"; x.lpFile = self.c_str(); x.lpParameters = args.c_str(); x.nShow = SW_SHOWNORMAL;
+        if (!ShellExecuteExW(&x)) { shell.Toast(T("admin.needed"), Glyph::Warning); return; }
+        closing = true; PostMessageW(shell.hwnd, WM_CLOSE, 0, 0);
+    }
+    void RunPending() {
+        std::vector<Job> v; std::wstring s = pending; pending.clear();
+        for (size_t p = 0; p < s.size();) {
+            size_t e = std::min(s.find(L',', p), s.size()); std::wstring t = s.substr(p, e - p); p = e + 1;
+            if (t.size() < 3) continue;
+            bool inst = t[0] == L'i'; std::wstring id = t.substr(2, t.find(L':', 2) - 2); bool all = t.size() > 2 && t.substr(t.size() - 2) == L":1";
+            for (int i = 0; i < N; ++i) if (id == vl::kApps[i].id) {
+                if (inst && slot[i].has) v.push_back({ i, Kind::Install, slot[i].rel });
+                if (!inst && slot[i].in) { Job j{ i, Kind::Uninstall }; j.rel.id = id; j.userData = all; v.push_back(j); }
+            }
+        }
+        Add(v);
+    }
     static uint64_t Units(const vl::Release& r) { return r.size * 11 + r.installed; }
     void Add(std::vector<Job> v) {
         if (v.empty()) return;
+        if (env.real && !IsElevated()) { Elevate(v); return; }
         if (!Busy()) { batchTotal = batchDone = downTotal = downDone = 0; batchN = batchOk = 0; summary = false; speed = 0; speedAt = 0; ctl.cancel = false; ctl.pause = false; cancelAll = false; }
         for (auto& j : v) {
             Slot& s = slot[j.app]; s.st = St::Queued; s.kind = j.kind; s.err = {}; s.done = s.total = 0; s.phase = vl::Phase::Prepare; s.sel = false;
@@ -132,7 +183,7 @@ struct VisualLib : AppBase {
             vl::Result r;
             if (j.kind == Kind::Uninstall) r = vl::Uninstall(env, j.rel.id, slot[j.app].in.dir, j.userData);
             else {
-                vl::Options o{ Settings::Get(L"base"), Settings::GetBool(L"desktop", false) };
+                vl::Options o{ Settings::Get(L"base"), Settings::GetBool(L"desktop", false) }; o.move = env.real;
                 ULONGLONG last = 0; vl::Phase was = vl::Phase::Done;
                 r = vl::Install(env, j.rel.source, j.rel, o, ctl, [&](vl::Phase p, uint64_t d, uint64_t t) {
                     ULONGLONG now = GetTickCount64(); if (p == was && now - last < 50 && d != t) return;
@@ -169,7 +220,7 @@ struct VisualLib : AppBase {
 
     void Launch(int i) {
         std::wstring exe = slot[i].in.dir + L"\\" + slot[i].in.exe, arg = env.real ? L"" : L"\"--data-dir=" + vl::UserDataDir(env, vl::kApps[i].id) + L"\"";
-        if ((INT_PTR)ShellExecuteW(shell.hwnd, L"open", exe.c_str(), arg.empty() ? nullptr : arg.c_str(), slot[i].in.dir.c_str(), SW_SHOWNORMAL) <= 32) { shell.Toast(T("launch.failed"), Glyph::Warning); Refresh(); }
+        if (!OpenAsUser(exe, arg, slot[i].in.dir)) { shell.Toast(T("launch.failed"), Glyph::Warning); Refresh(); }
     }
     void AskUninstall(int i) {
         static bool all; all = false;
@@ -436,15 +487,18 @@ static int TakePlace(const std::wstring& target, DWORD pid, bool elevated, bool 
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int n = 0; LPWSTR* v = CommandLineToArgvW(GetCommandLineW(), &n);
-    std::wstring target, data; DWORD pid = 0; bool elevated = false, restart = false;
+    std::wstring target, data; DWORD pid = 0, after = 0; bool elevated = false, restart = false;
     for (int i = 1; i < n; ++i) {
         std::wstring s = v[i];
         if (s.compare(0, 10, L"--replace=") == 0) target = s.substr(10);
         if (s.compare(0, 11, L"--data-dir=") == 0) data = s.substr(11);
         if (s.compare(0, 6, L"--pid=") == 0) pid = wcstoul(s.c_str() + 6, nullptr, 10);
+        if (s.compare(0, 8, L"--after=") == 0) after = wcstoul(s.c_str() + 8, nullptr, 10);
         elevated |= s == L"--elevated"; restart |= s == L"--restart";
     }
     LocalFree(v);
+    // The copy with administrator rights waits for the one that asked for them to close (only one window at a time).
+    if (after) if (HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, after)) { WaitForSingleObject(p, 15000); CloseHandle(p); }
     if (!target.empty()) { if (!data.empty()) SetAppDataDir(data); CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); return TakePlace(target, pid, elevated, restart, data); }
     static VisualLib app;
     return shell.Run(inst, show, &app);

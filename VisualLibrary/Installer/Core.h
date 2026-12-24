@@ -71,6 +71,7 @@ struct Options {
     std::wstring base; bool desktop = false;
     std::wstring dir;                  // updates exactly that installed folder
     bool keepOld = false;              // the previous version stays beside it until Commit or Rollback
+    bool move = false;                 // an app installed somewhere else (only for this user) goes to `base`, and the old copy is removed
 };
 // Download, check, unpack beside the final folder, swap. Any failure leaves the previous version working.
 Result Install(const Env& env, const std::wstring& source, const Release& r, const Options& o, Control& c, const Progress& p);

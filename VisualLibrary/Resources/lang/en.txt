@@ -97,3 +97,4 @@ bar.cancelled = Installation cancelled
 bar.cancelled.d = What was already downloaded will be used if you try again.
 upd.title = Updating {0}
 upd.keep = Your library and settings are kept.
+admin.needed = To install for everyone on this computer, Windows has to give administrator permission.

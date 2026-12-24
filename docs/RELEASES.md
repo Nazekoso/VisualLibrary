@@ -128,3 +128,5 @@ Usan los equipos estándar de GitHub, gratuitos en repositorios públicos.
 - La publicación del instalador (Visual Library) no se marca como «pre-release» para que GitHub la muestre en la portada. Sigue siendo beta: las aplicaciones lo saben por el final `-beta` de la etiqueta.
 
 - Cada aplicación lleva su propio número de versión, como en las suites de Adobe: solo sube de versión la que cambia. Un arreglo en el código compartido se publica solo en las aplicaciones en las que se nota.
+
+- Desde la 0.5.2 las aplicaciones se instalan para todo el equipo en Archivos de programa\Visual Library (registro en HKLM). Visual Library pide permiso de administrador al instalar, actualizar o desinstalar. Una instalación antigua solo del usuario aparece con «Actualizar» y se mueve, conservando biblioteca y ajustes. Visual Library sigue en la carpeta del usuario.

@@ -3,7 +3,7 @@
 #include <vector>
 
 // Lets Windows know an installed app opens these files: "Open with", Default apps in Settings and Explorer's menus.
-// Only for the current user, and it never takes the default from another program: the person chooses that.
+// For everyone when the app is in Program Files, otherwise for this user. It never takes the default from another program: the person chooses that.
 namespace Assoc {
 struct Verb { std::wstring key, label, args; };   // args before "%1", such as L"--enqueue"
 struct Types {
@@ -16,7 +16,9 @@ struct Types {
 };
 bool Register(const std::wstring& exe, const Types& t);          // for kApp
 bool NeedsRegister(const std::wstring& exe);                     // not yet, or another version or place
-void Unregister(const std::wstring& id, const std::wstring& dir);   // only if it points into that folder
+void Unregister(const std::wstring& id, const std::wstring& dir);   // only if it points into that folder (for this user and for everyone)
+void UnregisterIn(const std::wstring& id, const std::wstring& dir);
+bool Registered();                                               // some copy of kApp is registered and still exists
 // Files opened from outside go to the app's jump list on the taskbar (Windows' own "Recent"); only an installed copy.
 void AddRecent(const std::vector<std::wstring>& files);
 }

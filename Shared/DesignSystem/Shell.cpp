@@ -593,11 +593,13 @@ int Shell::Run(HINSTANCE inst, int show, AppBase* a) {
     I18n::Load(Settings::Get(L"language", L"auto"));
     SetCurrentProcessExplicitAppUserModelID((std::wstring(L"VisualLibrary.") + kApp.id).c_str());
     // "Open with": Visual Library asks for it right after installing; a copy installed before this existed does it when it opens.
-    // A test profile (--data-dir) or a copy that runs without installing leaves Windows alone.
+    // A copy that runs without installing does it too when no installed copy is registered. A test profile (--data-dir) leaves Windows alone.
+    // In Program Files only an administrator can (Visual Library and the updater do it then).
     {
         bool reg = std::find(flags.begin(), flags.end(), L"--register") != flags.end();
         std::wstring self(32768, 0); self.resize(GetModuleFileNameW(nullptr, self.data(), 32768));
-        if (reg || (dataDir.empty() && FileExists(ExeDir() + L"\\install.txt") && Assoc::NeedsRegister(self))) {
+        bool installed = FileExists(ExeDir() + L"\\install.txt");
+        if (reg || (dataDir.empty() && (!MachineWide(self) || IsElevated()) && Assoc::NeedsRegister(self) && (installed || !Assoc::Registered()))) {
             Assoc::Types t = app->FileTypes();
             bool ok = t.exts.empty() || Assoc::Register(self, t);
             if (!ok) Log("windows", "file types not registered", (long)GetLastError());

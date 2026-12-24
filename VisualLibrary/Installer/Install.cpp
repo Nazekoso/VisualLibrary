@@ -105,9 +105,12 @@ void RemoveShortcut(const std::wstring& lnk, const std::wstring& dir) {      // 
     if (t.compare(0, d.size(), d) == 0 && DeleteFileW(lnk.c_str())) SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, lnk.c_str(), nullptr);
 }
 // "Installed apps" in Windows Settings.
+// In Program Files the app is for everyone: its entries go to HKLM and the shared Start menu.
+HKEY ArpRoot(const std::wstring& dir) { return MachineWide(dir) ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER; }
+std::wstring StartMenu(const Env& e, const std::wstring& dir) { return e.real && MachineWide(dir) ? KnownFolder(FOLDERID_CommonPrograms) : e.startMenu; }
 bool WriteArp(const AppDef& a, const Release& r, const std::wstring& dir, uint64_t size) {
     HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, (std::wstring(kArp) + a.id).c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr)) return false;
+    if (RegCreateKeyExW(ArpRoot(dir), (std::wstring(kArp) + a.id).c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr)) return false;
     bool ok = true;
     auto s = [&](const wchar_t* n, const std::wstring& v) { ok = !RegSetValueExW(k, n, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)(v.size() + 1) * 2) && ok; };
     auto d = [&](const wchar_t* n, DWORD v) { ok = !RegSetValueExW(k, n, 0, REG_DWORD, (const BYTE*)&v, 4) && ok; };
@@ -117,7 +120,7 @@ bool WriteArp(const AppDef& a, const Release& r, const std::wstring& dir, uint64
     RegCloseKey(k);
     return ok;
 }
-std::wstring ArpDir(const std::wstring& id) { wchar_t b[1024]{}; DWORD n = sizeof(b); return RegGetValueW(HKEY_CURRENT_USER, (std::wstring(kArp) + id).c_str(), L"InstallLocation", RRF_RT_REG_SZ, nullptr, b, &n) ? L"" : b; }
+std::wstring ArpDir(const std::wstring& id, HKEY root) { wchar_t b[1024]{}; DWORD n = sizeof(b); return RegGetValueW(root, (std::wstring(kArp) + id).c_str(), L"InstallLocation", RRF_RT_REG_SZ, nullptr, b, &n) ? L"" : b; }
 std::wstring PlaceFile(const Env& e, const std::wstring& id) { return e.data + L"\\installed\\" + id + L".txt"; }
 
 bool WriteInstall(const std::wstring& dir, const Release& r, const std::vector<std::pair<std::wstring, uint64_t>>& files) {
@@ -155,7 +158,7 @@ bool KeepForeignFiles(const std::wstring& old, const std::wstring& dir, const st
 }
 }
 
-std::wstring Env::DefaultBase() const { return (real ? KnownFolder(FOLDERID_LocalAppData) + L"\\Programs" : data) + L"\\Visual Library"; }
+std::wstring Env::DefaultBase() const { return (real ? KnownFolder(FOLDERID_ProgramFiles) : data) + L"\\Visual Library"; }   // for everyone on the computer
 Env RealEnv() { return { KnownFolder(FOLDERID_LocalAppData) + L"\\" + kSelf.name, KnownFolder(FOLDERID_Programs), KnownFolder(FOLDERID_Desktop), KnownFolder(FOLDERID_LocalAppData), true }; }
 Env FolderEnv(const std::wstring& d) { return { d, d + L"\\StartMenu", d + L"\\Desktop", d + L"\\AppData", false }; }
 std::wstring UserDataDir(const Env& e, const std::wstring& id) { auto* a = FindApp(id); return a && !e.appData.empty() ? e.appData + L"\\" + a->name : L""; }
@@ -194,7 +197,7 @@ Installed Find(const Env& env, const std::wstring& id) {
     Installed r;
     std::wstring d = Settings::ReadText(PlaceFile(env, id)); while (!d.empty() && (d.back() == L'\n' || d.back() == L'\r')) d.pop_back();
     if (!d.empty()) { Recover(d); if (ReadInstall(d, id, r)) return r; }
-    if (env.real && !(d = ArpDir(id)).empty()) { Recover(d); ReadInstall(d, id, r); }
+    if (env.real) for (HKEY k : { HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER }) if (!(d = ArpDir(id, k)).empty()) { Recover(d); if (ReadInstall(d, id, r)) break; }
     return r;
 }
 
@@ -234,6 +237,11 @@ Result Install(const Env& env, const std::wstring& source, const Release& r, con
     Installed was, any;
     if (o.dir.empty()) was = Find(env, r.id); else if (!ReadInstall(o.dir, r.id, was)) return { Err::Missing };
     std::wstring base = o.base.empty() ? env.DefaultBase() : o.base; while (!base.empty() && base.back() == L'\\') base.pop_back();
+    std::wstring moved;                                                         // a copy only for this user, going to Program Files
+    if (o.move && was && ToLower(was.dir) != ToLower(base + L"\\" + a->name)) {
+        if (!RunningFrom(was.dir).empty()) return { Err::Running };
+        moved = was.dir; was = {};
+    }
     std::wstring dir = was ? was.dir : base + L"\\" + a->name;                 // updates stay where they are
     std::wstring neu = Side(dir, L".new"), ready = Side(dir, L".ready"), old = Side(dir, L".old"), down = env.data + L"\\downloads", part = down + L"\\" + r.package + L"." + r.sha256.substr(0, 8) + L".part";
     Lock lock(dir); if (!lock.ok) return { Err::Busy };
@@ -290,11 +298,11 @@ Result Install(const Env& env, const std::wstring& source, const Release& r, con
     SHCreateDirectoryExW(nullptr, ParentOf(place).c_str(), nullptr);
     if (!Settings::WriteTextAtomic(place, dir)) { Result w = Last(Err::Access); return undo(w); }
     uint64_t size = 0; for (auto& f : files) size += f.second;
-    if (env.real && !WriteArp(*a, r, dir, size)) { if (!had) RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(kArp) + r.id).c_str()); return undo({ Err::Access }); }
+    if (env.real && !WriteArp(*a, r, dir, size)) { if (!had) RegDeleteTreeW(ArpRoot(dir), (std::wstring(kArp) + r.id).c_str()); return undo({ Err::Access }); }
     // Shortcuts are made the first time only, so one that the user deleted does not come back with an update.
     if (!was) {
         std::wstring exe = dir + L"\\" + r.exe;
-        if (!Shortcut(env.startMenu + L"\\" + a->name + L".lnk", exe, r.id)) Log("install", "start menu shortcut failed");
+        if (!Shortcut(StartMenu(env, dir) + L"\\" + a->name + L".lnk", exe, r.id)) Log("install", "start menu shortcut failed");
         if (o.desktop && !Shortcut(env.desktop + L"\\" + a->name + L".lnk", exe, r.id)) Log("install", "desktop shortcut failed");
     }
     // The app tells Windows which files it opens ("Open with"), in its own language. If it cannot, it does so when it first opens.
@@ -307,6 +315,8 @@ Result Install(const Env& env, const std::wstring& source, const Release& r, con
     }
     if (had && !o.keepOld) Wipe(old);
     DeleteFileW(part.c_str());
+    // The new copy works: the old one (and its entries for this user only) goes away. Its library and settings stay.
+    if (!moved.empty()) if (Result u = Uninstall(env, r.id, moved, false); !u) Log("install", "the previous copy was not removed", (long)u.e);
     p(Phase::Done, 1, 1);
     return {};
 }
@@ -392,9 +402,10 @@ Result Uninstall(const Env& env, const std::wstring& id, const std::wstring& dir
     RemoveEmptyDirs(old, files);
     if (!RemoveDirectoryW(old.c_str())) MoveFileExW(old.c_str(), dir.c_str(), 0);       // the user's own files stay
     if (FileNameOf(ParentOf(dir)) == L"Visual Library") RemoveDirectoryW(ParentOf(dir).c_str());    // only if it is empty
-    RemoveShortcut(env.startMenu + L"\\" + a->name + L".lnk", dir); RemoveShortcut(env.desktop + L"\\" + a->name + L".lnk", dir);
-    DeleteFileW(PlaceFile(env, id).c_str()); RemoveDirectoryW(ParentOf(PlaceFile(env, id)).c_str());
-    if (env.real) { RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(kArp) + id).c_str()); Assoc::Unregister(id, dir); }
+    RemoveShortcut(env.startMenu + L"\\" + a->name + L".lnk", dir); RemoveShortcut(StartMenu(env, dir) + L"\\" + a->name + L".lnk", dir); RemoveShortcut(env.desktop + L"\\" + a->name + L".lnk", dir);
+    auto same = [](std::wstring a, std::wstring b) { while (!a.empty() && (a.back() == L'\n' || a.back() == L'\r')) a.pop_back(); return ToLower(a) == ToLower(b); };
+    if (same(Settings::ReadText(PlaceFile(env, id)), dir)) { DeleteFileW(PlaceFile(env, id).c_str()); RemoveDirectoryW(ParentOf(PlaceFile(env, id)).c_str()); }   // not the one of a newer copy
+    if (env.real) { if (same(ArpDir(id, ArpRoot(dir)), dir)) RegDeleteTreeW(ArpRoot(dir), (std::wstring(kArp) + id).c_str()); Assoc::Unregister(id, dir); }
     std::wstring ud = UserDataDir(env, id);
     if (userData && IsDirectory(ud)) {
         if (!env.real) Wipe(ud);

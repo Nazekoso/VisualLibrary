@@ -90,3 +90,10 @@ Algunos antivirus lo retiran con un nombre genérico, porque es un programa sin 
 ## 0.5.1
 
 - Sonata con el ecualizador abierto: antes un clic en la barra de tiempo de detrás saltaba de 0:04 a 0:22; ahora no pasa nada. Los controles del ecualizador y su lista de ajustes siguen funcionando.
+
+## 0.5.2
+
+- Instalación real en el ordenador de pruebas: Sonata y Framed nuevas y Lummy (instalada antes solo para el usuario) quedaron en Archivos de programa\Visual Library. Lummy dejó la carpeta antigua, sus entradas del usuario y su acceso; conservó biblioteca y ajustes. Entradas en HKLM, acceso directo en el menú Inicio común.
+- Menú real «Abrir con» del Explorador (leído con AssocTests menu): Lummy Visual en .mp4, Sonata Visual en .flac y Framed Visual en .jpg.
+- No comprobado: el aviso de permiso de Windows. Ese ordenador tiene el control de cuentas desactivado, así que no salió.
+- PackageTests: la primera ejecución en una carpeta nueva falló 4 casos con acceso denegado (ya pasaba en la 0.5.0, parece el antivirus); las siguientes pasaron.

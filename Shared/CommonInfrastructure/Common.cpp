@@ -69,6 +69,20 @@ std::wstring FileUrlToPath(const std::wstring& url) {
     return {};
 }
 
+bool MachineWide(const std::wstring& path) {
+    std::wstring p = ToLower(path) + L"\\";
+    for (auto& f : { FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86 }) {
+        std::wstring d = ToLower(KnownFolder(f)) + L"\\";
+        if (d.size() > 1 && p.compare(0, d.size(), d) == 0) return true;
+    }
+    return false;
+}
+bool IsElevated() {
+    HANDLE t = nullptr; TOKEN_ELEVATION e{}; DWORD n = 0;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return false;
+    bool r = GetTokenInformation(t, TokenElevation, &e, sizeof(e), &n) && e.TokenIsElevated;
+    CloseHandle(t); return r;
+}
 std::wstring KnownFolder(const GUID& id) {
     PWSTR p = nullptr;
     std::wstring r;

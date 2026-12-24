@@ -14,12 +14,32 @@ static std::vector<std::wstring> Handlers(const wchar_t* ext) {
     while (e->Next(1, &h, &n) == S_OK) { LPWSTR s = nullptr; if (SUCCEEDED(h->GetUIName(&s))) { v.push_back(s); CoTaskMemFree(s); } h->Release(); }
     e->Release(); return v;
 }
+// The real Explorer right-click menu of a file: prints every item, and the items of its submenus (such as "Open with").
+static void Menu(const wchar_t* file) {
+    PIDLIST_ABSOLUTE pidl = nullptr; IShellFolder* parent = nullptr; PCUITEMID_CHILD child = nullptr; IContextMenu* cm = nullptr;
+    if (FAILED(SHParseDisplayName(file, nullptr, &pidl, 0, nullptr)) || FAILED(SHBindToParent(pidl, IID_PPV_ARGS(&parent), &child))
+        || FAILED(parent->GetUIObjectOf(nullptr, 1, &child, IID_IContextMenu, nullptr, (void**)&cm))) { printf("no menu\n"); return; }
+    IContextMenu3* cm3 = nullptr; cm->QueryInterface(IID_PPV_ARGS(&cm3));
+    HWND w = CreateWindowW(L"STATIC", L"", 0, 0, 0, 0, 0, nullptr, nullptr, nullptr, nullptr);
+    HMENU m = CreatePopupMenu(); cm->QueryContextMenu(m, 0, 1, 0x7FFF, CMF_NORMAL);
+    auto dump = [&](auto&& self, HMENU h, int depth) -> void {
+        for (int i = 0, n = GetMenuItemCount(h); i < n; ++i) {
+            wchar_t s[256]{}; MENUITEMINFOW mi{ sizeof(mi), MIIM_STRING | MIIM_SUBMENU | MIIM_FTYPE }; mi.dwTypeData = s; mi.cch = 255;
+            GetMenuItemInfoW(h, i, TRUE, &mi); if (mi.fType & MFT_SEPARATOR) continue;
+            wprintf(L"%*ls%ls\n", depth * 4, L"", s);
+            if (mi.hSubMenu) { if (cm3) cm3->HandleMenuMsg2(WM_INITMENUPOPUP, (WPARAM)mi.hSubMenu, i, nullptr); self(self, mi.hSubMenu, depth + 1); }
+        }
+    };
+    dump(dump, m, 0);
+    DestroyMenu(m); DestroyWindow(w); if (cm3) cm3->Release(); cm->Release(); parent->Release(); CoTaskMemFree(pidl);
+}
 static bool Has(const std::vector<std::wstring>& v, const std::wstring& s) { return std::find(v.begin(), v.end(), s) != v.end(); }
 static std::wstring Reg(const wchar_t* key, const wchar_t* name) { wchar_t b[1024]{}; DWORD n = sizeof(b); return RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_SZ, nullptr, b, &n) ? L"" : b; }
 
 int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (argc == 4 && std::wstring(argv[1]) == L"unregister") { Assoc::Unregister(argv[2], argv[3]); return 0; }   // AssocTests unregister <id> <folder>
+    if (argc == 3 && std::wstring(argv[1]) == L"menu") { Menu(argv[2]); return 0; }   // AssocTests menu <file>
     if (argc == 3 && std::wstring(argv[1]) == L"list") { for (auto& h : Handlers(argv[2])) wprintf(L"%ls\n", h.c_str()); return 0; }
     std::wstring exe(32768, 0); exe.resize(GetModuleFileNameW(nullptr, exe.data(), 32768));
     Assoc::Types t{ L"Prueba", L"Solo para pruebas", { L"vltesta", L"vltestb" }, { { L"more", L"Más", L"--enqueue" } }, L"vltest", { { L"view", L"Ver con la prueba", L"" } } };

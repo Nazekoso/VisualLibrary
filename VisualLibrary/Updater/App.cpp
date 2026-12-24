@@ -70,12 +70,12 @@ struct Updater : AppBase {
         auto it = std::find_if(v.begin(), v.end(), [&](auto& x) { return x.id == id; });
         if (!vl::ReadInstall(dir, id, in)) return { vl::Err::Missing };
         if (it == v.end() || vl::CompareVersions(it->version, in.version) <= 0) return { vl::Err::Package };
-        vl::Options o; o.dir = dir; o.keepOld = true; vl::Control c; vl::Result r;
+        vl::Options o; o.dir = dir; o.keepOld = true; o.move = !closed && !MachineWide(dir); vl::Control c; vl::Result r;
         for (int turn = 0; turn < 2; ++turn) {
             r = vl::Install(Env(), from, *it, o, c, [&](vl::Phase p, uint64_t d, uint64_t t) { Host::Post([this, p, d, t] { phase = p; part = t ? (float)((double)d / t) : 0; shell.needFrame = true; }); });
             if (r.e != vl::Err::Running || !vl::CloseRunning(dir, 8000)) break;       // the person opened it again meanwhile
         }
-        return r.e == vl::Err::Access && !elevated && !Writable() ? AsAdmin() : r;
+        return r.e == vl::Err::Access && !elevated && (o.move || !Writable()) ? AsAdmin() : r;
     }
     // Only a folder that this user cannot change (one chosen by hand, like Program Files) needs permission from Windows.
     bool Writable() const {
@@ -92,7 +92,8 @@ struct Updater : AppBase {
         return rc ? vl::Result{ e.empty() ? vl::Err::Access : (vl::Err)_wtoi(e.c_str()) } : vl::Result{};
     }
     HANDLE Open() {
-        vl::Installed in; if (!vl::ReadInstall(dir, id, in)) return nullptr;
+        vl::Installed in;
+        if (!vl::ReadInstall(dir, id, in)) { if (!(in = vl::Find(Env(), id))) return nullptr; dir = in.dir; }   // it moved to Program Files
         std::wstring exe = dir + L"\\" + in.exe, cmd = L"\"" + exe + L"\"" + (closed ? L" \"--data-dir=" + AppDataDir() + L"\"" : L"");
         STARTUPINFOW si{ sizeof(si) }; PROCESS_INFORMATION pi{};
         if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) { Log("update", "the app did not open", (long)GetLastError()); return nullptr; }

@@ -29,7 +29,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         std::wstring d = std::wstring(tmp) + L"VisualLibrary-" + std::to_wstring(GetCurrentProcessId()), copy = d + L"\\Uninstall.exe";
         CreateDirectoryW(d.c_str(), nullptr);
         std::wstring cmd = L"\"" + copy + L"\" \"--dir=" + ExeDir() + L"\"" + (quiet ? L" --quiet" : L"") + (data.empty() ? L"" : L" \"--data-dir=" + data + L"\"");
-        return CopyFileW(self.c_str(), copy.c_str(), FALSE) && Launch(copy, cmd, d, 0) ? 0 : 1;
+        if (!CopyFileW(self.c_str(), copy.c_str(), FALSE)) return 1;
+        if (MachineWide(ExeDir()) && !IsElevated()) {       // in Program Files: Windows asks for permission
+            std::wstring args = cmd.substr(copy.size() + 3);
+            SHELLEXECUTEINFOW x{ sizeof(x) }; x.lpVerb = L"runas"; x.lpFile = copy.c_str(); x.lpParameters = args.c_str(); x.lpDirectory = d.c_str(); x.nShow = SW_SHOWNORMAL;
+            return ShellExecuteExW(&x) ? 0 : 1;
+        }
+        return Launch(copy, cmd, d, 0) ? 0 : 1;
     }
     bool es = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH;
     auto L = [&](const wchar_t* a, const wchar_t* b) { return es ? a : b; };

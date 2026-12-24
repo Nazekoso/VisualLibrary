@@ -1,8 +1,8 @@
 {
   "library": {
     "notes": {
-      "es": "Arreglado: los diálogos y menús ya no dejan pasar el puntero a lo que hay detrás.",
-      "en": "Fixed: dialogs and menus no longer let the pointer through to what is behind them."
+      "es": "Instala las aplicaciones para todos los usuarios del equipo y las registra en «Abrir con». Las que tenías instaladas solo para tu usuario aparecen con «Actualizar» para pasarlas a la nueva ubicación, conservando biblioteca y preferencias.",
+      "en": "Installs the apps for everyone on the computer and registers them in «Open with». Apps installed only for your user show «Update» to move them to the new place, keeping library and settings."
     }
   },
   "apps": [
@@ -10,8 +10,8 @@
       "id": "LummyVisual",
       "name": "Lummy Visual",
       "notes": {
-        "es": "Repetición A-B (B), capítulos marcados en la barra de tiempo, ajustes de brillo, contraste, saturación y gamma, y una ventana pequeña que se queda encima de todo (T). Además, en las tres: el menú lateral se desliza a la sección elegida, los botones responden con una onda al pulsarlos y lo que abres desde el Explorador aparece en Recientes de Windows.",
-        "en": "A-B repeat (B), chapters marked on the seek bar, brightness, contrast, saturation and gamma adjustments, and a small window that stays on top (T). Also in all three: the side menu glides to the chosen section, buttons answer with a ripple, and what you open from Explorer shows up in Windows' Recent list."
+        "es": "Se instala para todos los usuarios del equipo, en Archivos de programa, y aparece en «Abrir con» de Windows para todos. Si estaba instalada solo para tu usuario, la actualización la pasa a la nueva ubicación sin tocar tu biblioteca ni tus preferencias. Windows pedirá permiso de administrador.",
+        "en": "Installs for everyone on the computer, in Program Files, and shows up in Windows' «Open with» for everyone. If it was installed only for your user, the update moves it to the new place without touching your library or settings. Windows will ask for administrator permission."
       },
       "licences": {
         "LibVLC - LGPL 2.1": "third_party/taglib/COPYING.LGPL"
@@ -21,8 +21,8 @@
       "id": "SonataVisual",
       "name": "Sonata Visual",
       "notes": {
-        "es": "Arreglado: con el ecualizador u otra ventana de diálogo o menú abierto, la barra de tiempo de detrás reaccionaba al puntero y un clic saltaba la canción.",
-        "en": "Fixed: with the equalizer or another dialog or menu open, the seek bar behind reacted to the pointer and a click jumped the song."
+        "es": "Se instala para todos los usuarios del equipo, en Archivos de programa, y aparece en «Abrir con» de Windows para todos. Si estaba instalada solo para tu usuario, la actualización la pasa a la nueva ubicación sin tocar tu biblioteca ni tus preferencias. Windows pedirá permiso de administrador.",
+        "en": "Installs for everyone on the computer, in Program Files, and shows up in Windows' «Open with» for everyone. If it was installed only for your user, the update moves it to the new place without touching your library or settings. Windows will ask for administrator permission."
       },
       "licences": {
         "miniaudio": "third_party/miniaudio/LICENSE",
@@ -38,8 +38,8 @@
       "id": "FramedVisual",
       "name": "Framed Visual",
       "notes": {
-        "es": "Pasa de foto arrastrándola hacia un lado, como en el móvil. Mover a la papelera (Supr) y abrir con otra aplicación. Además, en las tres: el menú lateral se desliza a la sección elegida, los botones responden con una onda al pulsarlos y lo que abres desde el Explorador aparece en Recientes de Windows.",
-        "en": "Move between photos by dragging them aside, like on a phone. Move to the Recycle Bin (Del) and open with another app. Also in all three: the side menu glides to the chosen section, buttons answer with a ripple, and what you open from Explorer shows up in Windows' Recent list."
+        "es": "Se instala para todos los usuarios del equipo, en Archivos de programa, y aparece en «Abrir con» de Windows para todos. Si estaba instalada solo para tu usuario, la actualización la pasa a la nueva ubicación sin tocar tu biblioteca ni tus preferencias. Windows pedirá permiso de administrador.",
+        "en": "Installs for everyone on the computer, in Program Files, and shows up in Windows' «Open with» for everyone. If it was installed only for your user, the update moves it to the new place without touching your library or settings. Windows will ask for administrator permission."
       },
       "licences": {
         "libjxl": "third_party/libjxl/LICENSE",
